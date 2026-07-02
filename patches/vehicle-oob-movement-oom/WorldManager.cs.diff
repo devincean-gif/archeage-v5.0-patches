@@ -1,0 +1,41 @@
+--- /tmp/WorldManager.cs.bak-oob	2026-06-23 00:58:21.875265769 +0000
++++ AAEmu.Game/Core/Managers/World/WorldManager.cs	2026-06-23 00:58:21.888311537 +0000
+@@ -650,7 +650,13 @@
+ 
+         if (!world.ValidRegion(sx, sy))
+         {
+-            Logger.Fatal($"GetZoneId(): Coordinates out of bounds for WorldId {worldId} - x:{x:#,0.#} - y: {y:#,0.#}");
++            // Throttled: a runaway unit can hit this many times per second; un-throttled it floods the log
++            // (NLog queue growth) and was a contributor to the out-of-memory crash.
++            if ((DateTime.UtcNow - _lastOutOfBoundsLog).TotalSeconds >= 5.0)
++            {
++                _lastOutOfBoundsLog = DateTime.UtcNow;
++                Logger.Warn($"GetZoneId(): Coordinates out of bounds for WorldId {worldId} - x:{x:#,0.#} - y: {y:#,0.#} (further out-of-bounds messages throttled for 5s)");
++            }
+             return 0;
+         }
+ 
+@@ -1407,6 +1413,23 @@
+         return world != null && world.ValidRegion(x, y);
+     }
+ 
++    private static DateTime _lastOutOfBoundsLog = DateTime.MinValue;
++
++    /// <summary>
++    /// Returns true if the given world-space (x,y) falls inside a valid region of the specified world.
++    /// Used by the movement handler to reject runaway/out-of-bounds positions before they flood region
++    /// streaming and visibility churn (which can OOM the server).
++    /// </summary>
++    public bool IsPositionValidForWorld(uint worldId, float x, float y)
++    {
++        var world = GetWorld(worldId);
++        if (world == null)
++            return false;
++        var sx = (int)Math.Floor(x / REGION_SIZE);
++        var sy = (int)Math.Floor(y / REGION_SIZE);
++        return world.ValidRegion(sx, sy);
++    }
++
+     public void OnPlayerJoin(Character character)
+     {
+         //turn snow on off 

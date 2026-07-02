@@ -1,0 +1,25 @@
+--- /tmp/CharacterQuests.cs.bak-questaccept	2026-06-25 03:06:57.037281029 +0000
++++ AAEmu.Game/Models/Game/Char/CharacterQuests.cs	2026-06-25 03:06:57.046665088 +0000
+@@ -80,6 +80,10 @@
+             else
+             {
+                 Logger.Info($"Quest start rejected for {Owner.Name} ({Owner.Id}), quest {questId}: duplicate active quest");
++                // The client opens a full-screen quest-offer cutscene and disables its buttons until the server
++                // confirms the start. If we just return without replying, the player is frozen in the offer with
++                // no way to close it (X / Esc / Back all dead). Send an error so the client dismisses the cutscene.
++                Owner.SendErrorMessage(ErrorMessageType.AlreadyRequested);
+                 return false;
+             }
+         }
+@@ -99,7 +103,11 @@
+             {
+                 Logger.Info($"Quest start rejected for {Owner.Name} ({Owner.Id}), quest {questId}: start component requirements failed, componentId {questComponentTemplate.Id}");
+                 if (!forcibly)
++                {
++                    // Dismiss the client's quest-offer cutscene so it doesn't hang waiting for a start confirmation.
++                    Owner.SendErrorMessage(ErrorMessageType.AlreadyRequested);
+                     return false;
++                }
+             }
+         }
+ 

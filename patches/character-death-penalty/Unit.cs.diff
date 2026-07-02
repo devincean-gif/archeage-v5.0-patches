@@ -1,0 +1,18 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Units/Unit.cs.bak-deathpenalty	2026-06-15 23:09:32.040140079 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Units/Unit.cs	2026-06-15 23:09:32.628273695 +0000
+@@ -468,7 +468,14 @@
+ 
+         Events.OnDeath(this, new OnDeathArgs { Killer = (Unit)killer, Victim = this });
+         Buffs.RemoveEffectsOnDeath();
+-        killer.BroadcastPacket(new SCUnitDeathPacket(ObjId, killReason, (Unit)killer), true);
++
++        // Character death penalty (exp + durability loss) for level > 15, scaling to 50
++        var deathLostExp = 0;
++        byte deathDurabilityLoss = 0;
++        if (this is Character deadChar)
++            deadChar.ApplyDeathPenalty(out deathLostExp, out deathDurabilityLoss);
++
++        killer.BroadcastPacket(new SCUnitDeathPacket(ObjId, killReason, (Unit)killer, deathLostExp, deathDurabilityLoss), true);
+         if (killer == this)
+         {
+             switch (this)

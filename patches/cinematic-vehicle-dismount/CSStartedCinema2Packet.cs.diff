@@ -1,0 +1,21 @@
+--- .cinemafix-backup-2026-06-20/CSStartedCinema2Packet.cs	2026-06-20 11:31:40.563812144 +0000
++++ AAEmu.Game/Core/Packets/C2G/CSStartedCinema2Packet.cs	2026-06-20 11:31:40.576670210 +0000
+@@ -9,6 +9,18 @@
+     {
+         // Empty struct
+         Logger.Warn("StartedCinema2");
++        // If the player is riding a vehicle (slave) when a cinematic starts, cleanly dismount and
++        // despawn it. Quest cinematics/zone transitions can otherwise orphan the slave out from under
++        // the rider, leaving the player stuck (can't dismount) with a phantom board that blocks
++        // re-summon ("too far to desummon"). Dismounting up-front avoids the orphaning entirely.
++        var _cinChar = Connection?.ActiveChar;
++        if (_cinChar != null && AAEmu.Game.Core.Managers.SlaveManager.Instance.GetIsMounted(_cinChar.ObjId, out _) != null)
++        {
++            Logger.Warn("Cinematic started while {0} was on a slave - dismounting + despawning to avoid orphaning the vehicle", _cinChar.Name);
++            _cinChar.ForceDismount();
++            AAEmu.Game.Core.Managers.SlaveManager.Instance.RemoveAndDespawnAllActiveOwnedSlaves(_cinChar);
++        }
++
+         //Connection.ActiveChar.Events.OnCinemaStarted(Connection.ActiveChar, new OnCinemaStartedArgs() { CinemaId = Connection.ActiveChar.CurrentlyPlayingCinemaId });
+     }
+ }

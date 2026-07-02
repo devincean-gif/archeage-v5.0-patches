@@ -1,0 +1,13 @@
+[Unit]
+Description=AAEmu 5.0 Login (eval)
+After=network-online.target mariadb.service
+Wants=network-online.target
+Requires=mariadb.service
+[Service]
+Type=simple
+User=user
+WorkingDirectory=/home/user/aaemu-50/Login
+ExecStart=/usr/local/bin/dotnet /home/user/aaemu-50/Login/AAEmu.Login.dll
+Restart=no
+[Install]
+WantedBy=multi-user.target

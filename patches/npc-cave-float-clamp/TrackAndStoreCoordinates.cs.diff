@@ -1,0 +1,48 @@
+--- .cavefloat-backup-2026-06-17/TrackAndStoreCoordinates.cs	2026-06-18 03:47:43.260335248 +0000
++++ AAEmu.Game/Models/Game/NPChar/TrackAndStoreCoordinates.cs	2026-06-18 03:47:43.274008590 +0000
+@@ -77,6 +77,25 @@
+     /// walkable floor — keep the current Z so the NPC stays grounded and chases horizontally
+     /// instead of floating up through the roof. 0 disables.
+     /// </summary>
++    /// <summary>
++    /// Spawn/idle anchor height, grounded to a recorded navmesh floor when the spawn Z is
++    /// floating above one (fixes cave NPCs whose spawn Z resolved to the surface above the cave,
++    /// so they hover while idle/near-home even after the floor was recorded). Only ever pulls
++    /// DOWN onto a recorded floor beneath the spawn point; if nothing is recorded there, the spawn
++    /// Z is kept (legitimately-elevated NPCs are untouched).
++    /// </summary>
++    private float GroundedSpawnZ(uint zoneId)
++    {
++        var spawner = Spawner;
++        if (spawner == null)
++            return Transform.World.Position.Z;
++        var sz = spawner.Position.Z;
++        var nav = WorldManager.Instance.GetNearestNavFloor(zoneId, spawner.Position.X, spawner.Position.Y);
++        if (!float.IsNaN(nav) && nav < sz - 1f)
++            return nav;
++        return sz;
++    }
++
+     private static float ClampGroundRise(float resolved, float referenceZ)
+     {
+         var maxRise = AppConfiguration.Instance.World?.SpawnHeight?.MaxGroundRise ?? 8.0f;
+@@ -110,7 +129,7 @@
+         {
+             case HoldPositionBehavior:
+             case IdleBehavior:
+-                finalHeight = Spawner.Position.Z;
++                finalHeight = GroundedSpawnZ(zoneId);
+                 return finalHeight;
+         }
+ 
+@@ -141,8 +160,8 @@
+ 
+                 if (dist <= homeRadius)
+                 {
+-                    // Fully home: trust the resolver-chosen spawn Z.
+-                    return spawner.Position.Z;
++                    // Fully home: trust the spawn Z, grounded to a recorded floor if the spawn floats above one.
++                    return GroundedSpawnZ(zoneId);
+                 }
+ 
+                 if (blendBand > 0f && dist <= homeRadius + blendBand)

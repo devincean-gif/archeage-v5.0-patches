@@ -1,0 +1,18 @@
+--- .cavefloat-backup-2026-06-17/Configurations.cs	2026-06-18 02:24:48.961817807 +0000
++++ AAEmu.Game/Models/Game/Configurations.cs	2026-06-18 02:24:48.974814994 +0000
+@@ -224,6 +224,15 @@
+     public float SpawnHomeBlendBand { get; set; } = 4.0f;
+ 
+     /// <summary>
++    /// Max metres an NPC's resolved ground height may rise above its current reference Z in one
++    /// movement step. If the height lookup returns more than this above the NPC, it's treated as
++    /// the surface terrain above a cave/overhang (no cave-floor collision is loaded there) rather
++    /// than a walkable floor, and the NPC keeps its current Z instead of climbing up through the
++    /// cave roof toward you. Gentle slopes step up far less than this and are unaffected. 0 = off.
++    /// </summary>
++    public float MaxGroundRise { get; set; } = 8.0f;
++
++    /// <summary>
+     /// V6. When true (default), the ground Z used for NPCs prefers the bilinearly-interpolated
+     /// terrain heightmap over the .bai navmesh node whenever the two AGREE (within
+     /// <see cref="MaxBaiVsHeightmapDelta"/>). The .bai navmesh is built at agent height and

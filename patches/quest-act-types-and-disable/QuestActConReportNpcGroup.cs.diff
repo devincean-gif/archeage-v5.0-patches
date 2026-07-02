@@ -1,0 +1,72 @@
+--- /tmp/QuestActConReportNpcGroup.cs.bak	2026-06-27 09:05:26.269346885 +0000
++++ AAEmu.Game/Models/Game/Quests/Acts/QuestActConReportNpcGroup.cs	2026-06-27 09:05:26.752554646 +0000
+@@ -1,6 +1,8 @@
+ ﻿using AAEmu.Game.Core.Managers;
+ using AAEmu.Game.Models.Game.NPChar;
++using AAEmu.Game.Models.Game.Quests.Static;
+ using AAEmu.Game.Models.Game.Quests.Templates;
++using AAEmu.Game.Models.Game.Units;
+ 
+ namespace AAEmu.Game.Models.Game.Quests.Acts;
+ 
+@@ -12,17 +14,51 @@
+ 
+     public override bool RunAct(Quest quest, QuestAct questAct, int currentObjectiveCount)
+     {
+-        Logger.Debug($"QuestActConReportNpcGroup: QuestMonsterGroupId={QuestMonsterGroupId}, UseAlias={UseAlias}, QuestActObjAliasId={QuestActObjAliasId}");
+-
+-        if (quest.Owner.CurrentTarget is null or not Npc)
++        Logger.Debug($"{QuestActTemplateName}({DetailId}).RunAct: Quest {quest.TemplateId}, GroupId {QuestMonsterGroupId}");
++        // OnReportNpc sets this when the player reports to a valid group NPC; honor it during evaluation.
++        if (questAct.OverrideObjectiveCompleted)
++            return true;
++        if (quest.Owner.CurrentTarget is not Npc npc)
+             return false;
++        return QuestManager.Instance.CheckGroupNpc(QuestMonsterGroupId, npc.TemplateId);
++    }
++
++    public override void InitializeQuest(Quest quest, QuestAct questAct)
++    {
++        base.InitializeAction(quest, questAct);
++        quest.Owner.Events.OnReportNpc += questAct.OnReportNpc;
++    }
+ 
+-        var targetId = 0u;
+-        if (quest.Owner.CurrentTarget != null)
+-        {
+-            targetId = quest.Owner.CurrentTarget.TemplateId;
+-        }
++    public override void FinalizeQuest(Quest quest, QuestAct questAct)
++    {
++        quest.Owner.Events.OnReportNpc -= questAct.OnReportNpc;
++        base.FinalizeAction(quest, questAct);
++    }
+ 
+-        return QuestManager.Instance.CheckGroupNpc(QuestMonsterGroupId, targetId);
++    /// <summary>
++    /// Mirrors QuestActConReportNpc.OnReportNpc, but matches the reported NPC against a monster group
++    /// instead of a single NpcId. Without this handler the group turn-in never registered (RunAct only
++    /// checked CurrentTarget, which isn't reliably set during a turn-in), so the quest could never
++    /// complete and the client stayed frozen in the report/turn-in dialog.
++    /// </summary>
++    public override void OnReportNpc(QuestAct questAct, object sender, OnReportNpcArgs args)
++    {
++        if (questAct.Id != ActId)
++            return;
++        if (!QuestManager.Instance.CheckGroupNpc(QuestMonsterGroupId, args.NpcId))
++            return;
++
++        var minimumProgress = questAct.Template.ParentComponent.ParentQuestTemplate.LetItDone
++            ? QuestObjectiveStatus.CanEarlyComplete
++            : QuestObjectiveStatus.QuestComplete;
++        var isReady = questAct.QuestComponent.Parent.Parent.GetQuestObjectiveStatus() >= minimumProgress;
++        if (!isReady)
++            return;
++
++        questAct.QuestComponent.Parent.Parent.SelectedRewardIndex = args.Selected;
++        questAct.OverrideObjectiveCompleted = true;
++        if (questAct.QuestComponent.Parent.Parent.Step <= QuestComponentKind.Progress)
++            questAct.QuestComponent.Parent.Parent.Step = QuestComponentKind.Ready;
++        questAct.RequestEvaluation();
+     }
+ }

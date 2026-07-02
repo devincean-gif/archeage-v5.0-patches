@@ -1,0 +1,17 @@
+--- a/AAEmu.Game/Models/Game/Configurations.cs	2026-06-24 23:27:11.830410500 -0700
++++ b/AAEmu.Game/Models/Game/Configurations.cs	2026-06-24 23:27:04.978464600 -0700
+@@ -57,6 +57,14 @@
+     /// </summary>
+     public double GrowthRate { get; set; } = 1.0;
+     /// <summary>
++    /// Minimum character level required to use gathering/harvesting/mining skills (e.g. Mine Stone, Gather Herbs,
++    /// Pick Fruit, Harvest Crops). Any gathering skill whose data-defined level requirement is higher than this is
++    /// clamped down to this value at load time; lower requirements are left untouched. Set to 1 to let players
++    /// gather from level 1. Detected via the skill's world-interaction type (Collect/Mine/Harvest/Pick), so it only
++    /// affects gathering skills and not normal combat/class abilities.
++    /// </summary>
++    public int GatheringMinLevel { get; set; } = 1;
++    /// <summary>
+     /// Number of days 1 week worth of tax pays for, set this to 3640 would make 1 tax payment last for about 10 years.
+     /// </summary>
+     public uint DaysForTaxPayment { get; set; } = 7u; 

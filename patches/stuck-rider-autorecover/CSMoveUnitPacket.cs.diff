@@ -1,0 +1,25 @@
+--- .stuckrider-backup-2026-06-20/CSMoveUnitPacket.cs	2026-06-20 15:56:04.799312962 +0000
++++ AAEmu.Game/Core/Packets/C2G/CSMoveUnitPacket.cs	2026-06-20 15:56:04.808736982 +0000
+@@ -91,7 +91,21 @@
+         {
+             // TODO по какой то причине объект удалили из региона, наверное нужно его как то вернуть назад 
+             // TODO for some reason the object has been removed from the region, you probably need to get it back somehow
+-            Logger.Warn("Invalid target {0} from {1}", _objId, character.Name);
++            // The vehicle we're sending input for no longer exists in the world (orphaned out from under
++            // the rider - a slave via Parent, OR a carriage/transfer via StickyParent). Without recovery the
++            // client keeps streaming input to a ghost object, leaving the player stuck / not moving with it
++            // and frequently drowning. If we're attached to anything, force-dismount (clears Parent AND
++            // StickyParent) and despawn any orphaned owned slave so the player is freed instead of stuck.
++            if (character.Transform.Parent != null || character.Transform.StickyParent != null)
++            {
++                Logger.Warn("Invalid target {0} from {1} while attached - recovering stuck rider (force dismount)", _objId, character.Name);
++                character.ForceDismount();
++                SlaveManager.Instance.RemoveAndDespawnAllActiveOwnedSlaves(character);
++            }
++            else
++            {
++                Logger.Warn("Invalid target {0} from {1}", _objId, character.Name);
++            }
+             return;
+         }
+ 

@@ -1,0 +1,23 @@
+{
+  "SecretKey": "CHANGEME",
+  "AutoAccount": true,
+  "SkipHostResolve": true,
+  "InternalNetwork": {
+    "Host": "127.0.0.1",
+    "Port": 1234
+  },
+  "Network": {
+    "Host": "*",
+    "Port": 1237,
+    "NumConnections": 10
+  },
+  "Connections": {
+    "MySQLProvider": {
+      "Host": "127.0.0.1",
+      "Port": "3306",
+      "User": "aaemu",
+      "Password": "CHANGEME",
+      "Database": "aaemu_login_5070"
+    }
+  }
+}

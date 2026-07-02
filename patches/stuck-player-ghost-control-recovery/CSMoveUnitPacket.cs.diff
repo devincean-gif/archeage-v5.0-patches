@@ -1,0 +1,67 @@
+--- /tmp/CSMoveUnitPacket.cs.bak-stuck	2026-06-27 07:27:13.396890172 +0000
++++ AAEmu.Game/Core/Packets/C2G/CSMoveUnitPacket.cs	2026-06-27 07:27:13.406009174 +0000
+@@ -16,6 +16,7 @@
+ using AAEmu.Game.Models.Game.Units;
+ using AAEmu.Game.Models.Game.Units.Movements;
+ using AAEmu.Game.Models.Game.Units.slaves;
++using AAEmu.Game.Models.Game.Teleport;
+ using AAEmu.Game.Models.Game.Units.Static;
+ using AAEmu.Game.Models.Game.World;
+ using AAEmu.Game.Models.StaticValues;
+@@ -96,15 +97,23 @@
+             // client keeps streaming input to a ghost object, leaving the player stuck / not moving with it
+             // and frequently drowning. If we're attached to anything, force-dismount (clears Parent AND
+             // StickyParent) and despawn any orphaned owned slave so the player is freed instead of stuck.
+-            if (character.Transform.Parent != null || character.Transform.StickyParent != null)
++            // The unit we're sending input for no longer exists server-side: an orphaned slave/transfer, OR a
++            // desynced mount (e.g. a mount that attacked an immortal quest giver) that the server dropped while
++            // the client kept controlling it. The client then floods input to the ghost object and the player is
++            // left fully input-locked (no move/Esc/menus) until relog. Recover here even when NOT currently
++            // attached (the mount removal may already have cleared Parent), and resync the client so it re-anchors
++            // to the player character. Throttled so the flood of invalid moves doesn't spam dismounts/teleports.
++            if ((_objId != character.ObjId) && StuckRecoveryThrottle(character))
+             {
+-                Logger.Warn("Invalid target {0} from {1} while attached - recovering stuck rider (force dismount)", _objId, character.Name);
++                var wasAttached = character.Transform.Parent != null || character.Transform.StickyParent != null;
++                Logger.Warn("Invalid target {0} from {1} (attached={2}) - recovering stuck player (dismount + resync)", _objId, character.Name, wasAttached);
+                 character.ForceDismount();
+                 SlaveManager.Instance.RemoveAndDespawnAllActiveOwnedSlaves(character);
+-            }
+-            else
+-            {
+-                Logger.Warn("Invalid target {0} from {1}", _objId, character.Name);
++                // Self-teleport to current position to drop the client's ghost-control state and clear the input
++                // lock (mirrors the /teleport flow; the client's CSTeleportEnded then resets DisabledSetPosition).
++                var recoverPos = character.Transform.World.Position;
++                character.DisabledSetPosition = true;
++                character.SendPacket(new SCTeleportUnitPacket(TeleportReason.Portal, ErrorMessageType.NoErrorMessage, recoverPos.X, recoverPos.Y, recoverPos.Z, 0));
+             }
+             return;
+         }
+@@ -379,6 +388,26 @@
+             return true;
+         }
+     }
++
++    private static readonly Dictionary<uint, long> _stuckRecoverThrottle = new();
++
++    /// <summary>
++    /// Returns true at most once per 5s per character, so stuck-player recovery (dismount + self-teleport)
++    /// fires once on an invalid-target flood instead of every packet.
++    /// </summary>
++    private static bool StuckRecoveryThrottle(Character character)
++    {
++        if (character == null)
++            return false;
++        var now = Environment.TickCount64;
++        lock (_stuckRecoverThrottle)
++        {
++            if (_stuckRecoverThrottle.TryGetValue(character.Id, out var last) && now - last < 5000)
++                return false;
++            _stuckRecoverThrottle[character.Id] = now;
++            return true;
++        }
++    }
+ 
+     private static void RemoveEffects(BaseUnit unit, MoveType moveType)
+     {

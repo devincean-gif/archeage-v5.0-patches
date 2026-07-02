@@ -1,0 +1,26 @@
+--- /tmp/CSStartedCinema2Packet.cs	2026-06-23 01:01:23.258506477 +0000
++++ AAEmu.Game/Core/Packets/C2G/CSStartedCinema2Packet.cs	2026-06-23 04:35:59.130821104 +0000
+@@ -8,18 +8,11 @@
+     public override void Read(PacketStream stream)
+     {
+         // Empty struct
+-        Logger.Warn("StartedCinema2");
+-        // If the player is riding a vehicle (slave) when a cinematic starts, cleanly dismount and
+-        // despawn it. Quest cinematics/zone transitions can otherwise orphan the slave out from under
+-        // the rider, leaving the player stuck (can't dismount) with a phantom board that blocks
+-        // re-summon ("too far to desummon"). Dismounting up-front avoids the orphaning entirely.
+-        var _cinChar = Connection?.ActiveChar;
+-        if (_cinChar != null && AAEmu.Game.Core.Managers.SlaveManager.Instance.GetIsMounted(_cinChar.ObjId, out _) != null)
+-        {
+-            Logger.Warn("Cinematic started while {0} was on a slave - dismounting + despawning to avoid orphaning the vehicle", _cinChar.Name);
+-            _cinChar.ForceDismount();
+-            AAEmu.Game.Core.Managers.SlaveManager.Instance.RemoveAndDespawnAllActiveOwnedSlaves(_cinChar);
+-        }
++        // NOTE: Do NOT dismount/despawn vehicles on cinema packets. The client sends these (esp.
++        // CSStartedCinema2 / opcode 0x071) very frequently - on map open (M), camera changes and other
++        // UI actions, not only for real cutscenes - so dismounting here desummoned the player's mount on
++        // every map-open. Runaway/orphaned-vehicle protection lives in CSMoveUnitPacket (out-of-bounds
++        // movement guard + "invalid target while attached" recovery) instead.
+ 
+         //Connection.ActiveChar.Events.OnCinemaStarted(Connection.ActiveChar, new OnCinemaStartedArgs() { CinemaId = Connection.ActiveChar.CurrentlyPlayingCinemaId });
+     }

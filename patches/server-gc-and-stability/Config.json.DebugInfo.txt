@@ -1,0 +1,3 @@
+Live edit in ~/aaemu-50/Game/Config.json (NOT rsynced by build-deploy.sh, so it persists):
+  "DebugInfo": false,        // was true -> stops per-move attachment debug chat spam for admins
+  "DebugInfoLevel": 100,     // unchanged

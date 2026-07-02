@@ -1,0 +1,16 @@
+[Unit]
+Description=AAEmu 5.0 Game (eval)
+After=network-online.target mariadb.service aaemu-login-50.service
+Wants=network-online.target
+Requires=mariadb.service
+[Service]
+Type=simple
+Environment="DOTNET_GCgen0size=0x8000000"
+User=user
+WorkingDirectory=/home/user/aaemu-50/Game
+ExecStartPre=/bin/sleep 8
+ExecStart=/usr/local/bin/dotnet /home/user/aaemu-50/Game/AAEmu.Game.dll
+Restart=no
+TimeoutStartSec=300
+[Install]
+WantedBy=multi-user.target

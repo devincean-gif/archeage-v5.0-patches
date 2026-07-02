@@ -1,0 +1,17 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Units/Unit.cs.bak-materevive	2026-06-15 22:51:43.636327007 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Units/Unit.cs	2026-06-15 22:51:44.101533295 +0000
+@@ -483,6 +483,14 @@
+             return;
+         }
+ 
++        // A Mate (mount/pet) killed by something else should despawn and begin its revive cooldown,
++        // rather than dropping loot or running NPC combat cleanup.
++        if (this is Mate deadMate)
++        {
++            DespawnMate(WorldManager.Instance.GetCharacterByObjId(deadMate.OwnerObjId));
++            return;
++        }
++
+         // Generate the loot for this Npc
+         LootingContainer.GenerateLoot(killer);
+ 

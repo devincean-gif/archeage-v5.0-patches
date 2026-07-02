@@ -1,0 +1,34 @@
+--- /etc/systemd/system/aaemu-game-50.service.bak-preoob	2026-06-23 01:00:43.109551572 +0000
++++ /etc/systemd/system/aaemu-game-50.service	2026-06-23 01:00:43.116536176 +0000
+@@ -3,6 +3,7 @@
+ After=network-online.target mariadb.service aaemu-login-50.service
+ Wants=network-online.target
+ Requires=mariadb.service
++
+ [Service]
+ Type=simple
+ Environment="DOTNET_GCgen0size=0x8000000"
+@@ -10,7 +11,22 @@
+ WorkingDirectory=/home/user/aaemu-50/Game
+ ExecStartPre=/bin/sleep 8
+ ExecStart=/usr/local/bin/dotnet /home/user/aaemu-50/Game/AAEmu.Game.dll
+-Restart=no
+ TimeoutStartSec=300
++
++# --- Crash safety net (added 2026-06-22 after OOM-kill from a runaway vehicle) ---
++# Soft throttle: kernel starts reclaiming/throttling this service above 10G.
++MemoryHigh=10G
++# Hard cap: if the service exceeds 12G it is OOM-killed WITHIN its own cgroup, leaving the
++# 14G host responsive (instead of the kernel OOM-killer firing host-wide). It then restarts.
++MemoryMax=12G
++# Prefer killing this service over host/system processes if the host ever runs short.
++OOMScoreAdjust=400
++# Auto-recover instead of staying dead (old setting was Restart=no -> players stayed disconnected).
++Restart=on-failure
++RestartSec=15
++# Don't hot-loop forever if it crashes on startup: max 5 restarts per 5 min, then stop.
++StartLimitIntervalSec=300
++StartLimitBurst=5
++
+ [Install]
+ WantedBy=multi-user.target

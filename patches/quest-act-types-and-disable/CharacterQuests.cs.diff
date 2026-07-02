@@ -1,0 +1,35 @@
+--- /tmp/CharacterQuests.cs.bak-disable	2026-06-27 09:39:38.449993368 +0000
++++ AAEmu.Game/Models/Game/Char/CharacterQuests.cs	2026-06-27 10:26:24.429694881 +0000
+@@ -70,6 +70,16 @@
+     /// <returns></returns>
+     public bool AddQuest(uint questId, bool forcibly = false, QuestAcceptorType questAcceptorType = QuestAcceptorType.Unknown, uint acceptorId = 0)
+     {
++        // Refuse quests disabled via WorldConfig.DisabledQuestIds (broken/unimplemented or off-season event
++        // quests). Reject cleanly with an error so the client's quest-offer cutscene dismisses instead of
++        // freezing. GM force-adds (forcibly) bypass this.
++        if (!forcibly && AppConfiguration.Instance.World?.DisabledQuestIds?.Contains(questId) == true)
++        {
++            Logger.Info($"Quest start blocked for {Owner.Name} ({Owner.Id}): quest {questId} is disabled");
++            Owner.SendErrorMessage(ErrorMessageType.QuestDailyLimit);
++            return false;
++        }
++
+         if (ActiveQuests.ContainsKey(questId))
+         {
+             if (forcibly)
+@@ -571,6 +581,15 @@
+                 {
+                     var questId = reader.GetUInt32("id");
+                     var templateId = reader.GetUInt32("template_id");
++
++                    // Don't load quests that have been disabled (broken/unimplemented or off-season event
++                    // quests). A player who already holds one would otherwise be stuck trying to turn it in
++                    // (the client soft-locks). Skipping the load removes it from their active log on relog.
++                    if (AppConfiguration.Instance.World?.DisabledQuestIds?.Contains(templateId) == true)
++                    {
++                        Logger.Info($"Skipping load of disabled quest {templateId} for {Owner.Name} ({Owner.Id})");
++                        continue;
++                    }
+                     
+                     var template = QuestManager.Instance.GetTemplate(templateId);
+                     if (template == null)

@@ -1,0 +1,33 @@
+--- /tmp/CSReqPermCinema.cs.bak	2026-06-27 05:40:23.986166007 +0000
++++ AAEmu.Game/Core/Packets/C2G/CSRequestPermissionToPlayCinemaForDirectingModePacket.cs	2026-06-27 05:40:24.473045494 +0000
+@@ -1,5 +1,6 @@
+ ﻿using AAEmu.Commons.Network;
+ using AAEmu.Game.Core.Network.Game;
++using AAEmu.Game.Models.Game.Units;
+ 
+ namespace AAEmu.Game.Core.Packets.C2G;
+ 
+@@ -15,6 +16,20 @@
+         var npcObjId = stream.ReadBc();
+         var doodadObjId = stream.ReadBc();
+ 
+-        Logger.Warn("CSRequestPermissionToPlayCinemaForDirectingModePacket");
++        Logger.Debug("CSRequestPermissionToPlayCinemaForDirectingModePacket questContextId={0}", questContextId);
++
++        // Directing-mode (scripted) quest cinemas come through here instead of CSStartedCinemaPacket, and there
++        // is no SC "permission granted" packet in the protocol (this was a no-op stub in every AAEmu version).
++        // Because OnCinemaStarted never fired, the quest's QuestActObjCinema never set CurrentlyPlayingCinemaId,
++        // so when the client finished and sent CSCompletedCinema, OnCinemaEnded bailed on the id mismatch (0 vs
++        // the act's CinemaId) and never advanced the quest objective - leaving the player frozen in the cutscene
++        // (no movement / no menus) until relog. Fire OnCinemaStarted here, exactly like the normal cinema path,
++        // so the active quest cinema act registers; the subsequent CSCompletedCinema then advances the quest and
++        // the client releases control. Harmless if no cinema quest act is subscribed (no handler matches).
++        var character = Connection?.ActiveChar;
++        if (character != null)
++        {
++            character.Events.OnCinemaStarted(character, new OnCinemaStartedArgs() { CinemaId = character.CurrentlyPlayingCinemaId });
++        }
+     }
+-}
+\ No newline at end of file
++}

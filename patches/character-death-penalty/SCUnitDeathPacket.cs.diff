@@ -1,0 +1,31 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Core/Packets/G2C/SCUnitDeathPacket.cs.bak-deathpenalty	2026-06-15 23:09:32.041251108 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Core/Packets/G2C/SCUnitDeathPacket.cs	2026-06-15 23:09:32.862270224 +0000
+@@ -12,12 +12,16 @@
+     private readonly uint _objId;
+     private readonly KillReason _killReason;
+     private readonly Unit _killer;
++    private readonly int _lostExp;
++    private readonly byte _durabilityLossRatio;
+ 
+-    public SCUnitDeathPacket(uint objId, KillReason killReason, Unit killer = null) : base(SCOffsets.SCUnitDeathPacket, 5)
++    public SCUnitDeathPacket(uint objId, KillReason killReason, Unit killer = null, int lostExp = 0, byte durabilityLossRatio = 0) : base(SCOffsets.SCUnitDeathPacket, 5)
+     {
+         _objId = objId;
+         _killReason = killReason;
+         _killer = killer;
++        _lostExp = lostExp;
++        _durabilityLossRatio = durabilityLossRatio;
+     }
+ 
+     public override PacketStream Write(PacketStream stream)
+@@ -35,8 +39,8 @@
+             stream.Write(75000u);  // autoResurrectionWaitingTime
+         }
+         // ---------------
+-        stream.Write(0);       // lostExp
+-        stream.Write((byte)0); // deathDurabilityLossRatio
++        stream.Write(_lostExp);              // lostExp
++        stream.Write(_durabilityLossRatio);  // deathDurabilityLossRatio
+         // ---------------
+         if (_killReason == KillReason.Collide)
+         {

@@ -1,0 +1,10 @@
+--- AAEmu.Game/Core/Managers/World/SpecialtyManager.cs.bak-dupwarn	2026-06-16 00:53:16.249352549 +0000
++++ AAEmu.Game/Core/Managers/World/SpecialtyManager.cs	2026-06-16 00:53:16.250861144 +0000
+@@ -84,7 +84,6 @@
+                         template.SpecialtyBundleId = reader.GetUInt32("specialty_bundle_id");
+                         template.Profit = reader.GetUInt32("profit");
+                         template.Ratio = reader.GetInt32("ratio");
+-                        _specialtyBundleItems.Add(template.Id, template);
+ 
+                         // Проверка на дубликат в _specialtyBundleItems
+                         if (!_specialtyBundleItems.ContainsKey(template.Id))

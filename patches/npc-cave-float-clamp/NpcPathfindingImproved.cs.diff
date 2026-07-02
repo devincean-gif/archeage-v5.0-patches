@@ -1,0 +1,26 @@
+--- .cavefloat-backup-2026-06-17/NpcPathfindingImproved.cs	2026-06-18 04:47:15.049864960 +0000
++++ AAEmu.Game/Models/Game/NPChar/NpcPathfindingImproved.cs	2026-06-18 04:47:15.062624413 +0000
+@@ -1582,6 +1582,23 @@
+     private float ResolveMovementHeight(Vector3 heightProbe)
+     {
+         var npc = Ai?.Owner;
++
++        // Recorded-navmesh override (ground truth): if a player physically walked a floor at this
++        // XY (/sg recording) and it sits at/below the surface terrain (= a cave/indoor floor), use
++        // it directly. Bypasses the heightmap / anti-sink / cache logic below, which otherwise
++        // forces cave NPCs up to the surface terrain above the cave during movement (the actual
++        // float source — this is the real mover the AI behaviors call, not Npc.MoveTowards).
++        if (npc != null && !npc.CanFly)
++        {
++            var navFloorZ = WorldManager.Instance.GetNearestNavFloor(npc.Transform.ZoneId, heightProbe.X, heightProbe.Y);
++            if (!float.IsNaN(navFloorZ))
++            {
++                var terrainZ = ParentWorld?.Template?.GetHeight(heightProbe.X, heightProbe.Y) ?? 0f;
++                if (terrainZ == 0f || navFloorZ <= terrainZ + 0.5f)
++                    return navFloorZ;
++            }
++        }
++
+         var isFlying = npc != null && npc.CanFly;
+         var hasAggro = npc?.CurrentAggroTarget != null;
+         var heightState = npc?.Ai?.HeightState;

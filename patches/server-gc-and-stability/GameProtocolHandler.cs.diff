@@ -1,0 +1,17 @@
+--- a/GameProtocolHandler.cs	2026-06-16 18:44:45.303935798 +0000
++++ b/GameProtocolHandler.cs	2026-06-16 18:36:33.597861618 +0000
+@@ -215,7 +215,13 @@
+                     }
+ 
+                     var type = stream2.ReadUInt16();
+-                    _packets[level].TryGetValue(type, out var classType);
++                    // Crash-guard: a malformed packet can carry an invalid level (e.g. 0) that is
++                    // not a key in _packets (valid: 1-6). The old _packets[level] indexer threw an
++                    // unhandled KeyNotFoundException and dropped the player's connection. Use
++                    // TryGetValue so a bad packet is routed to HandleUnknownPacket instead.
++                    Type classType = null;
++                    if (_packets.TryGetValue(level, out var levelPackets))
++                        levelPackets.TryGetValue(type, out classType);
+                     if (classType == null)
+                     {
+                         HandleUnknownPacket(connection, type, level, stream2);

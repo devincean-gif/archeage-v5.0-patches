@@ -1,0 +1,38 @@
+{
+  "Id": 1,
+  "AdditionalesId": [],
+  "SecretKey": "CHANGEME",
+  "AutoAccount": true,
+  "Network": {
+    "Host": "*",
+    "Port": 1239,
+    "NumConnections": 10
+  },
+  "StreamNetwork": {
+    "Host": "*",
+    "Port": 1250
+  },
+  "WebApiNetwork": {
+    "Host": "*",
+    "Port": 1280
+  },
+  "LoginNetwork": {
+    "Host": "127.0.0.1",
+    "Port": 1234
+  },
+  "Connections": {
+    "MySQLProvider": {
+      "Host": "127.0.0.1",
+      "Port": "3306",
+      "User": "aaemu",
+      "Password": "CHANGEME",
+      "Database": "aaemu_game_5070"
+    }
+  },
+  "CharacterNameRegex": "^[a-zA-Z0-9а-яА-Я]{1,18}$",
+  "MaxConcurencyThreadPool": 8,
+  "HeightMapsEnable": true,
+  "DebugInfo": true,
+  "DebugInfoLevel": 100,
+  "DefaultLanguage": "en_us"
+}

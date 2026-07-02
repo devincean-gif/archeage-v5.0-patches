@@ -1,0 +1,69 @@
+--- /tmp/CSMoveUnitPacket.cs.bak-oob	2026-06-23 00:58:52.807330824 +0000
++++ AAEmu.Game/Core/Packets/C2G/CSMoveUnitPacket.cs	2026-06-23 00:58:52.816465938 +0000
+@@ -148,6 +148,21 @@
+                     if (targetUnit is not Slave car)
+                         return;
+ 
++                    // Out-of-bounds guard: a glitched vehicle client (e.g. Cogwheel Longboard / cart physics)
++                    // can stream positions that leave the valid world region. The vehicle is the root object and
++                    // the driver is parented to it, so accepting these drags the player into the void, flooding
++                    // region/visibility churn and OOM-ing the whole server. Reject the move and free the rider.
++                    if (car.Transform.Parent == null &&
++                        !WorldManager.Instance.IsPositionValidForWorld(car.Transform.WorldId, vmt.X, vmt.Y))
++                    {
++                        if (OutOfBoundsThrottle(character))
++                            Logger.Warn("Rejecting out-of-bounds vehicle move from {0} (slave {1}) @ x{2:F1} y{3:F1} - dismounting + despawning runaway vehicle",
++                                character.Name, car.ObjId, vmt.X, vmt.Y);
++                        character.ForceDismount();
++                        SlaveManager.Instance.RemoveAndDespawnAllActiveOwnedSlaves(character);
++                        return;
++                    }
++
+                     // TODO: Validate if targetUnit is a "car"
+ 
+                     var (rotDegX, rotDegY, rotDegZ) = MathUtil.GetSlaveRotationInDegrees(vmt.RotationX, vmt.RotationY, vmt.RotationZ);
+@@ -307,6 +322,17 @@
+                         // Just forward it to the packet, not safe for exploits/hacking
+                     }
+ 
++                    // Out-of-bounds guard: reject moves that would put a root (un-parented) unit outside the
++                    // valid world region. Prevents runaway physics / dragged riders / exploit positions from
++                    // flooding region streaming and OOM-ing the server. Parented units use relative coords, skip.
++                    if (targetUnit.Transform.Parent == null &&
++                        !WorldManager.Instance.IsPositionValidForWorld(targetUnit.Transform.WorldId, dmt.X, dmt.Y))
++                    {
++                        if ((targetUnit is Character oobChar) && OutOfBoundsThrottle(oobChar))
++                            Logger.Warn("Rejecting out-of-bounds move from {0} @ x{1:F1} y{2:F1}", oobChar.Name, dmt.X, dmt.Y);
++                        return;
++                    }
++
+                     // Actually update the position
+                     targetUnit.Transform.Local.SetPosition(dmt.X, dmt.Y, dmt.Z,
+                         (float)MathUtil.ConvertDirectionToRadian(dmt.RotationX),
+@@ -334,6 +360,26 @@
+         CleanupProximityCache(); // to clean up caches
+     }
+ 
++    private static readonly Dictionary<uint, long> _oobLogThrottle = new();
++
++    /// <summary>
++    /// Returns true at most once per 5s per character, so out-of-bounds rejection logging from a
++    /// runaway client cannot itself flood the log.
++    /// </summary>
++    private static bool OutOfBoundsThrottle(Character character)
++    {
++        if (character == null)
++            return false;
++        var now = Environment.TickCount64;
++        lock (_oobLogThrottle)
++        {
++            if (_oobLogThrottle.TryGetValue(character.Id, out var last) && now - last < 5000)
++                return false;
++            _oobLogThrottle[character.Id] = now;
++            return true;
++        }
++    }
++
+     private static void RemoveEffects(BaseUnit unit, MoveType moveType)
+     {
+         if (moveType.VelX != 0 || moveType.VelY != 0 || moveType.VelZ != 0)
