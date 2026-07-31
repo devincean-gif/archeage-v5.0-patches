@@ -1,0 +1,20 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/AI/v2/Framework/Behavior.cs.bak-posaim-20260730-070413	2026-06-13 19:57:25.000000000 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/AI/v2/Framework/Behavior.cs	2026-07-30 07:04:13.975680822 +0000
+@@ -182,7 +182,16 @@
+         switch (skill.Template.TargetType)
+         {
+             case SkillTargetType.Pos:
+-                var pos = Ai.Owner.Transform.World.Position;
++                // A Pos-type skill is aimed at a world position, and Skill.SetInitialTarget() builds
++                // the effect target from exactly the coordinates sent here. Aiming at the CASTER's own
++                // position made every npc position/plot skill detonate at the npc's own feet, along
++                // whatever direction it happened to be facing -- reported as "the nukes went off in all
++                // directions" for Cruel Overseer (1579), whose base skill Flamebolt (15926) is
++                // TargetType.Pos with plot 367. Aim at the actual target, and face it BEFORE the cast so
++                // PosRot is the heading toward the target instead of a stale pre-turn heading (the
++                // existing LookTowards below only runs after skill.Use()).
++                Ai.Owner.LookTowards(target.Transform.World.Position);
++                var pos = target.Transform.World.Position;
+                 skillCastTarget = new SkillCastPositionTarget()
+                 {
+                     ObjId = Ai.Owner.ObjId,

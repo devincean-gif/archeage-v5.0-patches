@@ -1,0 +1,33 @@
+--- a/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
++++ b/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
+@@ -875,6 +875,30 @@
+         return OwnerType == DoodadOwnerType.System && SourceTemplateId > 0;
+     }
+ 
++    /// <summary>
++    /// True when this is a static world doodad currently sitting in a growth phase.
++    /// Matched on FuncType by name so this stays independent of the Funcs namespace.
++    /// </summary>
++    private bool ShouldPersistWorldGrowth()
++    {
++        if (!AppConfiguration.Instance.World.PersistWorldDoodadGrowth)
++            return false;
++
++        if (OwnerType != DoodadOwnerType.System || Spawner == null)
++            return false;
++
++        if (CurrentPhaseFuncs == null)
++            return false;
++
++        foreach (var phaseFunc in CurrentPhaseFuncs)
++        {
++            if (phaseFunc?.FuncType == "DoodadFuncGrowth")
++                return true;
++        }
++
++        return false;
++    }
++
+     public void PerformPhaseChange(BaseUnit obj)
+     {
+         TryCancelFuncTask();

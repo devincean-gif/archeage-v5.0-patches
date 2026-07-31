@@ -1,0 +1,18 @@
+--- a/AAEmu.Game/Core/Managers/World/SpawnManager.cs
++++ b/AAEmu.Game/Core/Managers/World/SpawnManager.cs
+@@ -1131,6 +1131,7 @@
+                     doodad.AttachPoint = attachPoint;
+                     doodad.PlantTime = plantTime;
+                     doodad.GrowthTime = growthTime;
++                    doodad.HasRestoredGrowthTime = true;
+                     doodad.OverridePhaseTime = phaseTime;
+                     doodad.PhaseTime = phaseTime;
+                     doodad.FreshnessTime = freshnessTime;
+@@ -1282,6 +1283,7 @@
+             doodad.SourceTemplateId = sourceTemplateId;
+             doodad.PlantTime = plantTime;
+             doodad.GrowthTime = growthTime;
++            doodad.HasRestoredGrowthTime = true;
+             doodad.OverridePhaseTime = phaseTime;
+             doodad.PhaseTime = phaseTime;
+             doodad.FreshnessTime = freshnessTime;

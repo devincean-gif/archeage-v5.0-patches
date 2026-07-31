@@ -1,0 +1,15 @@
+--- a/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
++++ b/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
+@@ -1061,8 +1061,11 @@
+ 
+     /// <summary>
+     /// Планирует фоновое сохранение без блокировки игрового тика.
++    /// Queues this doodad for the next batched flush (one shared connection + transaction).
++    /// ⭐PREFER THIS OVER Save() anywhere doodads are written in a loop — Save() opens its own
++    /// pooled connection, and enough of those at once exhausts the pool and starves player saves.
+     /// </summary>
+-    private void ScheduleSave()
++    public void ScheduleSave()
+     {
+         if (!IsPersistent)
+             return;

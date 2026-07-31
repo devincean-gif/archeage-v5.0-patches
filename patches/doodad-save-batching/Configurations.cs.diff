@@ -1,0 +1,17 @@
+--- a/AAEmu.Game/Models/Game/Configurations.cs
++++ b/AAEmu.Game/Models/Game/Configurations.cs
+@@ -64,6 +64,14 @@
+     /// Costs one world_doodads row per growing doodad -- about 53k on a full world.
+     /// </summary>
+     public bool PersistWorldDoodadGrowth { get; set; } = true;
++
++    /// <summary>
++    /// Maximum doodads written per save flush (every 5s). The whole batch goes through ONE pooled
++    /// connection inside ONE transaction, so this bounds how long a flush holds that connection --
++    /// it does NOT bound connection count. Raise for faster catch-up, lower to be gentler on the DB.
++    /// A full backlog of N doodads drains in roughly (N / this) * 5 seconds.
++    /// </summary>
++    public int MaxDoodadSavesPerFlush { get; set; } = 1000;
+     /// <summary>
+     /// Minimum NPC respawn time in seconds. Only applied to spawners whose authored spawn delay is at
+     /// or below NpcRespawnPlaceholderThreshold: 11774 of 15276 npc_spawners rows sit at exactly 10s,

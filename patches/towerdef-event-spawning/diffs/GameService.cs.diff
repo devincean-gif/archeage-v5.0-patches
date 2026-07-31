@@ -1,0 +1,16 @@
+--- /home/user/aaemu-50-src/.towerdef-backup-2026-06-22/GameService.cs	2026-06-22 18:52:45.743964413 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/GameService.cs	2026-06-22 18:58:44.982380675 +0000
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Diagnostics;
+ using System.Threading;
+ using System.Threading.Tasks;
+@@ -155,6 +155,7 @@
+         TaxationsManager.Instance.Load();
+         HousingManager.Instance.Load();
+         TransferManager.Instance.Load();
++        TowerDefManager.Instance.Load();
+         GimmickManager.Instance.Load();
+         ShipyardManager.Instance.Load();
+ 

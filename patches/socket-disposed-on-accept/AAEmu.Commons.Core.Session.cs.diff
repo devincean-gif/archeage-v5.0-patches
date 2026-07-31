@@ -1,0 +1,58 @@
+--- AAEmu.Commons/Network/Core/Session.cs
++++ AAEmu.Commons/Network/Core/Session.cs
+@@ -1,4 +1,5 @@
+-﻿using System.Collections.Generic;
++﻿using System;
++using System.Collections.Generic;
+ using System.Net;
+ using System.Net.Sockets;
+ using NetCoreServer;
+@@ -33,9 +34,45 @@
+ 
+     protected override void OnConnecting()
+     {
+-        RemoteEndPoint = (IPEndPoint)Socket.RemoteEndPoint;
+-        SessionId = (uint)RemoteEndPoint.GetHashCode();
+-        Ip = RemoteEndPoint.Address;
++        // A peer that connects and drops again before this callback runs leaves the accepted
++        // Socket already disposed, and Socket.RemoteEndPoint then throws ObjectDisposedException.
++        // NetCoreServer invokes this straight off a thread-pool completion with nothing above it
++        // to catch, so the exception went unhandled and aborted the whole process (SIGABRT +
++        // core dump). A once-a-minute TCP port check -- which connects and immediately closes --
++        // hit the race often enough to crash-loop the world server several times a day, while the
++        // login server running this same code but with nothing probing it never crashed once.
++        //
++        // Ip and RemoteEndPoint must stay non-null on the failure path: GameProtocolHandler
++        // .OnDisconnect() logs session.Ip.ToString() BEFORE its try block, so leaving Ip null
++        // would just trade this crash for a NullReferenceException on the very same connection.
++        //
++        // The fallback session id hashes this session's own Id rather than a shared placeholder
++        // endpoint, so dead sessions never collide with each other in GameConnectionTable.
++        IPEndPoint remote = null;
++        try
++        {
++            remote = Socket.RemoteEndPoint as IPEndPoint;
++        }
++        catch (ObjectDisposedException)
++        {
++        }
++        catch (SocketException)
++        {
++        }
++
++        if (remote != null)
++        {
++            RemoteEndPoint = remote;
++            SessionId = (uint)remote.GetHashCode();
++            Ip = remote.Address;
++        }
++        else
++        {
++            RemoteEndPoint = new IPEndPoint(IPAddress.None, 0);
++            SessionId = (uint)Id.GetHashCode();
++            Ip = IPAddress.None;
++        }
++
+         ProtocolHandler?.OnConnect(this);
+     }
+ 

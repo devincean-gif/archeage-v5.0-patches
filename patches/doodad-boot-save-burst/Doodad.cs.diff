@@ -1,0 +1,152 @@
+--- a/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
++++ b/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
+@@ -1,6 +1,7 @@
+ using System;
+ using System.Collections.Concurrent;
+ using System.Collections.Generic;
++using System.Diagnostics;
+ using System.Threading;
+ 
+ using AAEmu.Commons.Network;
+@@ -133,6 +134,8 @@
+     // tick lets the next one start alongside it, and the connection pressure compounds again.
+     private static int _batchInFlight;
+ 
++    private static int _saveOriginSamplesLogged;
++
+     private float _scale;
+     private int _saveQueued;
+     private uint _cachedTimeLeft;
+@@ -153,6 +156,13 @@
+     /// finished while the server was down) still saves normally.
+     /// </summary>
+     public bool IsRestoringFromDatabase { get; set; }
++
++    /// <summary>
++    /// True when GrowthTime came out of the database rather than being derived from PlantTime.
++    /// Unlike IsRestoringFromDatabase this stays set for the object's lifetime, because the value
++    /// has to survive InitDoodad() -> ApplyClimateSettings(), which runs after the restore.
++    /// </summary>
++    public bool HasRestoredGrowthTime { get; set; }
+     public DoodadTemplate Template { get; set; }
+     public override float Scale => _scale;
+ 
+@@ -591,7 +601,15 @@
+         public int Cumulative;  // текущая верхняя граница
+     }
+ 
+-    private bool DoPhaseFuncs(BaseUnit caster, ref int nextPhase)
++    /// <param name="saveOnlyIfPhaseMovedFrom">
++    /// When set, the tail save at the end of this method fires only if the phase actually moved
++    /// away from this value. InitDoodad() drives a phase change into the phase the doodad is
++    /// already in purely to start its funcs/timers; saving there dirtied every restored world
++    /// doodad on boot (~52k rows, ~35 min of pointless writes). Real changes still save through
++    /// the FuncGroupId and Data setters. Null keeps the old unconditional behaviour for the
++    /// player-interaction paths, which also mutate fields those setters don't cover.
++    /// </param>
++    private bool DoPhaseFuncs(BaseUnit caster, ref int nextPhase, uint? saveOnlyIfPhaseMovedFrom = null)
+     {
+         int maxIterations = 10;
+         int iteration = 0;
+@@ -661,7 +679,7 @@
+                 continue;
+             }
+ 
+-            if (!_deleted)
++            if (!_deleted && (saveOnlyIfPhaseMovedFrom is null || FuncGroupId != saveOnlyIfPhaseMovedFrom.Value))
+                 ScheduleSave();
+ 
+             return stop;
+@@ -719,7 +737,7 @@
+         }
+     }
+ 
+-    public bool DoChangePhase(BaseUnit caster, int nextPhase)
++    public bool DoChangePhase(BaseUnit caster, int nextPhase, bool isInitialPhaseSetup = false)
+     {
+         if (nextPhase <= 0)
+             return false;
+@@ -732,7 +750,7 @@
+ 
+         FuncGroupId = (uint)nextPhase;
+ 
+-        bool stop = DoPhaseFuncs(caster, ref nextPhase);
++        bool stop = DoPhaseFuncs(caster, ref nextPhase, isInitialPhaseSetup ? previousPhase : null);
+ 
+         BroadcastPacket(new SCDoodadPhaseChangedPacket(this), true);
+ 
+@@ -849,6 +867,13 @@
+ 
+     private void ApplyClimateSettings()
+     {
++        // A doodad restored from the database already carries the growth_time it was saved with.
++        // Recomputing it from PlantTime here throws that value away and re-persists the wrong one
++        // on the next save. Growth phases happen to repair it a few ms later in
++        // DoodadFuncGrowth.Use(), but any phase that never touches GrowthTime keeps the bogus value.
++        if (HasRestoredGrowthTime)
++            return;
++
+         var growTime = Template.TotalDoodadGrowthTime / AppConfiguration.Instance.World.GrowthRate;
+         if (Template.TotalDoodadGrowthTime > 0 && ZoneManager.DoodadHasMatchingClimate(this))
+             growTime = (int)Math.Round(growTime * 0.73f);
+@@ -865,7 +890,7 @@
+         var obj = WorldManager.Instance.GetUnit(OwnerObjId);
+         if (FuncGroupId == 0)
+             FuncGroupId = GetFuncGroupId();
+-        PerformPhaseChange(obj);
++        PerformPhaseChange(obj, true);
+     }
+ 
+     private void EnsurePersistentWorldState(BaseUnit caster)
+@@ -915,7 +940,7 @@
+         return false;
+     }
+ 
+-    public void PerformPhaseChange(BaseUnit obj)
++    public void PerformPhaseChange(BaseUnit obj, bool isInitialPhaseSetup = false)
+     {
+         TryCancelFuncTask();
+ 
+@@ -923,7 +948,7 @@
+         timer.AutoReset = false;
+         timer.Elapsed += (sender, e) =>
+         {
+-            DoChangePhase(obj, (int)FuncGroupId);
++            DoChangePhase(obj, (int)FuncGroupId, isInitialPhaseSetup);
+             timer.Dispose();
+         };
+         timer.Start();
+@@ -1083,12 +1108,33 @@
+         if (Interlocked.Exchange(ref _saveQueued, 1) == 1)
+             return;
+ 
++        LogSaveOrigin();
++
+         if (DbId == 0)
+             DbId = DoodadIdManager.Instance.GetNextId();
+ 
+         _dirtyDoodads[DbId] = this;
+     }
+ 
++    /// <summary>
++    /// Diagnostic, off unless World.LogDoodadSaveOriginSamples > 0. Names the caller for the first
++    /// N scheduled saves. Sampled rather than unconditional because a save burst is ~50k calls and
++    /// a stack trace each would be worse than the problem being measured.
++    /// </summary>
++    private void LogSaveOrigin()
++    {
++        var limit = AppConfiguration.Instance.World.LogDoodadSaveOriginSamples;
++        if (limit <= 0 || _saveOriginSamplesLogged >= limit)
++            return;
++
++        var sample = Interlocked.Increment(ref _saveOriginSamplesLogged);
++        if (sample > limit)
++            return;
++
++        Logger.Info("ScheduleSave origin (sample {0}/{1}) DbId:{2} TemplateId:{3} Phase:{4}\n{5}",
++            sample, limit, DbId, TemplateId, FuncGroupId, new StackTrace(true));
++    }
++
+     private void PrepareSaveCommand(MySqlCommand command)
+     {
+         if (IsWorldPersistentDoodad())

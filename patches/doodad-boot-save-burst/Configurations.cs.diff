@@ -1,0 +1,16 @@
+--- a/AAEmu.Game/Models/Game/Configurations.cs
++++ b/AAEmu.Game/Models/Game/Configurations.cs
+@@ -66,6 +66,13 @@
+     public bool PersistWorldDoodadGrowth { get; set; } = true;
+ 
+     /// <summary>
++    /// Diagnostic. Logs a stack trace for the first N doodad saves scheduled after boot, so the
++    /// caller behind an unexpected save burst can be named without rebuilding. Off by default;
++    /// flip it and /reloadconfig, then restart to catch the boot window.
++    /// </summary>
++    public int LogDoodadSaveOriginSamples { get; set; } = 0;
++
++    /// <summary>
+     /// Maximum doodads written per save flush (every 5s). The whole batch goes through ONE pooled
+     /// connection inside ONE transaction, so this bounds how long a flush holds that connection --
+     /// it does NOT bound connection count. Raise for faster catch-up, lower to be gentler on the DB.

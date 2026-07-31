@@ -1,0 +1,63 @@
+--- a/AAEmu.Game/Models/Game/Char/CharacterMates.cs
++++ b/AAEmu.Game/Models/Game/Char/CharacterMates.cs
+@@ -161,41 +161,35 @@
+         mount.PostUpdateCurrentHp(mount, 0, mount.Hp, KillReason.Unknown);
+     }
+ 
++    /// <summary>
++    /// Ride vs Battle is decided purely by the summoning item's category, and anything unlisted
++    /// falls through to Battle. Getting this wrong is not just cosmetic: the client picks the mount
++    /// UI (ability bar + dismount control) from the MateType byte in SCMateSpawnedPacket, and the
++    /// server filters on MateType.Ride for mount move-sync and for dragging the mount along through
++    /// Blink / MoveToGround / TeleportToUnit. A misclassified mount can be ridden and nothing else.
++    /// </summary>
+     private static MateType GetMateType(Item item)
+     {
+-        MateType res;
+         switch (item.Template.CategoryId)
+         {
+-            case 92:
+-            case 109:
+-            case 176:
+-                res = MateType.Ride;
+-                break;
+-            case 95:
+-            case 191:
++            case 92:   // Mount
++            case 109:  // Marine Mount
++            case 176:  // Giant Pet
++            case 198:  // Mount -- a SECOND category also named "Mount"; holds the three dragons
++                       // (Red 44647, Green 45129, Black 45130). Missing here, they became pets.
++                return MateType.Ride;
++            case 95:   // Battle Pet
++            case 191:  // Pets
+             default:
+-                res = MateType.Battle;
+-                break;
++                return MateType.Battle;
+         }
+-
+-        return res;
+     }
+ 
++    // Single source of truth -- this used to be a byte-identical copy of the switch above, so the
++    // category list had to be kept in sync by hand in two places.
+     private static void SetMateType(Item item, Units.Mate mount)
+     {
+-        switch (item.Template.CategoryId)
+-        {
+-            case 92:
+-            case 109:
+-            case 176:
+-                mount.MateType = MateType.Ride;
+-                break;
+-            case 95:
+-            case 191:
+-            default:
+-                mount.MateType = MateType.Battle;
+-                break;
+-        }
++        mount.MateType = GetMateType(item);
+     }
+ 
+     public void DespawnMate(uint tlId)

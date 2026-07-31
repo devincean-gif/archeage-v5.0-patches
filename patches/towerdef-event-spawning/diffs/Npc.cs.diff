@@ -1,0 +1,16 @@
+--- /home/user/aaemu-50-src/.towerdef-backup-2026-06-22/Models/Game/NPChar/Npc.cs	2026-06-22 18:52:45.729330946 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/NPChar/Npc.cs	2026-06-22 18:58:44.981693004 +0000
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.Linq;
+@@ -767,6 +767,7 @@
+ 
+     public override void DoDie(BaseUnit killer, KillReason killReason)
+     {
++        TowerDefManager.Instance.OnNpcKilled(this);
+         var eligiblePlayers = new HashSet<Character>();
+         if (CharacterTagging.TagTeam != 0)
+         {

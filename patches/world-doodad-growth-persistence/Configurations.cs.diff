@@ -1,0 +1,23 @@
+--- a/AAEmu.Game/Models/Game/Configurations.cs
++++ b/AAEmu.Game/Models/Game/Configurations.cs
+@@ -1,4 +1,4 @@
+-﻿using System.Collections.Generic;
++using System.Collections.Generic;
+ using AAEmu.Commons.Network;
+ // ReSharper disable ClassNeverInstantiated.Global
+ 
+@@ -56,6 +56,14 @@
+     /// Multiplier for growth rate of doodads, note that this only affects steps marked as growth and not those with a simple timer.
+     /// </summary>
+     public double GrowthRate { get; set; } = 1.0;
++
++    /// <summary>
++    /// Persist the growth phase of STATIC WORLD doodads (wild trees, oysters, coral, herbs).
++    /// Without this they are only saved when a player interacts with them, so their growth clock
++    /// restarts on every server boot and slow growers (a Rubber Tree needs 5h43m) never mature.
++    /// Costs one world_doodads row per growing doodad -- about 53k on a full world.
++    /// </summary>
++    public bool PersistWorldDoodadGrowth { get; set; } = true;
+     /// <summary>
+     /// Minimum NPC respawn time in seconds. Only applied to spawners whose authored spawn delay is at
+     /// or below NpcRespawnPlaceholderThreshold: 11774 of 15276 npc_spawners rows sit at exactly 10s,

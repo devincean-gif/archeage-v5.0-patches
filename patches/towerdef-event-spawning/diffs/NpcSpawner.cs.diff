@@ -1,0 +1,16 @@
+--- /home/user/aaemu-50-src/.towerdef-backup-2026-06-22/Models/Game/NPChar/NpcSpawner.cs	2026-06-22 18:52:45.736448024 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/NPChar/NpcSpawner.cs	2026-06-22 18:58:44.982149494 +0000
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.ComponentModel;
+@@ -962,6 +962,7 @@
+                         TimeSpan.FromSeconds(effect.LifeTime));
+ 
+                 AddNpcToSpawned(SpawnerId, npc);
++                TowerDefManager.Instance?.RegisterSpawnedEntity(npc, caster);
+             }
+ 
+             if (npcs.Count > 0) // Уменьшаем счетчик только если были заспавнены NPC

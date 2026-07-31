@@ -1,0 +1,18 @@
+--- a/AAEmu.Game/Core/Managers/World/SpawnManager.cs
++++ b/AAEmu.Game/Core/Managers/World/SpawnManager.cs
+@@ -1259,6 +1259,15 @@
+             }
+ 
+             var doodad = DoodadManager.Instance.Create(0, templateId, null, true);
++            if (doodad == null)
++            {
++                // Create() returns null for a template the client data no longer defines. Skipping
++                // beats taking the whole server down: this loop is on the startup path, so one bad
++                // row previously crash-looped the shard before it could finish booting.
++                Logger.Warn($"Skipping world doodad DB row {dbId}, could not create doodad for template {templateId}");
++                continue;
++            }
++
+             doodad.IsPersistent = true;
+             doodad.DbId = dbId;
+             doodad.FuncGroupId = phaseId;

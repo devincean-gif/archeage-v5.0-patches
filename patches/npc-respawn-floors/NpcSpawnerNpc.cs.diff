@@ -1,0 +1,37 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/NPChar/NpcSpawnerNpc.cs.bak-respawn-20260730-062750	2026-06-18 04:01:15.870724356 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/NPChar/NpcSpawnerNpc.cs	2026-07-30 06:27:50.689003084 +0000
+@@ -128,6 +128,7 @@
+ 
+         npc.Spawner = npcSpawner;
+         npc.Spawner.RespawnTime = (int)Rand.Next(npc.Spawner.Template.SpawnDelayMin, npc.Spawner.Template.SpawnDelayMax);
++        ApplyRespawnFloor(npc);
+         npc.Spawn();
+ 
+         var world = WorldManager.Instance.GetWorld(npc.Transform.WorldId);
+@@ -430,4 +431,26 @@
+             Decision = decision ?? string.Empty,
+         });
+     }
++
++    /// <summary>
++    /// Raises RespawnTime to the configured floor when the spawner's authored delay is a data
++    /// placeholder. 11774 of 15276 npc_spawners rows are set to exactly 10s, which makes almost
++    /// everything in the world respawn while the player is still fighting the next mob. Spawners
++    /// with a genuinely authored delay are left alone so real boss timers survive.
++    /// </summary>
++    private static void ApplyRespawnFloor(Npc npc)
++    {
++        var cfg = AppConfiguration.Instance.World;
++        var authored = npc.Spawner.Template.SpawnDelayMax;
++        if (authored > cfg.NpcRespawnPlaceholderThreshold)
++            return; // real authored timer, don't touch
++
++        var floor = cfg.NpcRespawnMinSeconds;
++        if (cfg.NpcRespawnMinSecondsElite > 0 &&
++            (int)npc.Template.NpcGradeId >= cfg.NpcRespawnEliteMinGrade)
++            floor = cfg.NpcRespawnMinSecondsElite;
++
++        if (floor > 0 && npc.Spawner.RespawnTime < floor)
++            npc.Spawner.RespawnTime = floor;
++    }
+ }

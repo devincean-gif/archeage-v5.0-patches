@@ -1,0 +1,51 @@
+--- a/AAEmu.Game/Core/Managers/World/SpawnManager.cs
++++ b/AAEmu.Game/Core/Managers/World/SpawnManager.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.IO;
+@@ -49,6 +49,10 @@
+     private readonly ConcurrentDictionary<uint, ZoneNpcLevelRange> _zoneNpcLevelRanges = new();
+     private readonly ConcurrentBag<Doodad> _playerDoodads = [];
+     private readonly HashSet<WorldDoodadKey> _persistedWorldDoodadKeys = new();
++    // Lazily built from _doodadSpawners on first rebind, by which point every world's spawn files
++    // are loaded. Replaces a scan of all ~103k spawners per persisted doodad -- tolerable at the
++    // ~90 rows we used to have, but ~5.5 BILLION comparisons once world doodads persist growth.
++    private Dictionary<WorldDoodadKey, DoodadSpawner> _worldDoodadSpawnerIndex;
+ 
+     // Rotating doodads (WorldConfig.RotatingDoodads): spawn points held back from the initial spawn,
+     // with only a configured number kept live at a time and reshuffled periodically.
+@@ -1293,21 +1297,23 @@
+         if (doodad == null || doodad.SourceTemplateId == 0)
+             return true;
+ 
+-        DoodadSpawner spawner = null;
+-        foreach (var worldSpawners in _doodadSpawners.Values)
++        if (_worldDoodadSpawnerIndex == null)
+         {
+-            foreach (var ds in worldSpawners.Values)
++            var index = new Dictionary<WorldDoodadKey, DoodadSpawner>();
++            foreach (var worldSpawners in _doodadSpawners.Values)
+             {
+-                if (BuildWorldDoodadKey(ds) == BuildWorldDoodadKey(doodad))
++                foreach (var ds in worldSpawners.Values)
+                 {
+-                    spawner = ds;
+-                    break;
++                    // TryAdd keeps the first spawner for a key, matching the old first-match scan.
++                    index.TryAdd(BuildWorldDoodadKey(ds), ds);
+                 }
+             }
+-            if (spawner != null) break;
++
++            _worldDoodadSpawnerIndex = index;
++            Logger.Info($"Indexed {index.Count} doodad spawners for persistent world doodad rebinding");
+         }
+ 
+-        if (spawner == null)
++        if (!_worldDoodadSpawnerIndex.TryGetValue(BuildWorldDoodadKey(doodad), out var spawner))
+         {
+             var pos = doodad.Transform?.Local.Position;
+             Logger.Warn($"Failed to rebind persistent world doodad DbId:{doodad.DbId} TemplateId:{doodad.TemplateId} SourceTemplateId:{doodad.SourceTemplateId} Pos:{pos?.X:F3},{pos?.Y:F3},{pos?.Z:F3}");

@@ -1,0 +1,129 @@
+--- a/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
++++ b/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
+@@ -1207,26 +1207,114 @@
+         if (!forceSave && currentTick - _lastSaveTick < 5000)
+             return;
+ 
+-        foreach (var doodad in _dirtyDoodads.Values)
++        // Shutdown: write everything synchronously, still on a single connection.
++        if (forceSave)
+         {
+-            if (forceSave)
++            Interlocked.Exchange(ref _lastSaveTick, currentTick);
++            var all = DrainDirty(int.MaxValue);
++            if (all.Count > 0)
++                SaveBatch(all);
++            return;
++        }
++
++        // Never let two batches run at once.
++        if (Interlocked.CompareExchange(ref _batchInFlight, 1, 0) == 1)
++            return;
++
++        Interlocked.Exchange(ref _lastSaveTick, currentTick);
++
++        var limit = AppConfiguration.Instance.World.MaxDoodadSavesPerFlush;
++        if (limit <= 0)
++            limit = 1000;
++
++        var batch = DrainDirty(limit);
++        if (batch.Count == 0)
++        {
++            Interlocked.Exchange(ref _batchInFlight, 0);
++            return;
++        }
++
++        ThreadPool.QueueUserWorkItem(s_SaveBatchCallback, batch);
++    }
++
++    /// <summary>
++    /// Removes up to <paramref name="limit"/> doodads from the dirty set and returns them.
++    /// Drains instead of Clear()-ing: anything dirtied while a flush is running stays queued for the
++    /// next pass rather than being silently dropped. _saveQueued is released at drain time, matching
++    /// the old behaviour, so a doodad that changes again mid-save re-queues with its newer state.
++    /// </summary>
++    private static List<Doodad> DrainDirty(int limit)
++    {
++        var batch = new List<Doodad>(Math.Min(limit, _dirtyDoodads.Count));
++        foreach (var key in _dirtyDoodads.Keys)
++        {
++            if (batch.Count >= limit)
++                break;
++
++            if (!_dirtyDoodads.TryRemove(key, out var doodad))
++                continue;
++
++            Interlocked.Exchange(ref doodad._saveQueued, 0);
++            batch.Add(doodad);
++        }
++
++        return batch;
++    }
++
++    /// <summary>
++    /// Writes a batch through a single pooled connection inside one transaction. One bad row is
++    /// logged and skipped rather than losing the whole batch.
++    /// </summary>
++    private static void SaveBatch(List<Doodad> batch)
++    {
++        var startedAt = Environment.TickCount64;
++        var saved = 0;
++        var failed = 0;
++
++        try
++        {
++            using var connection = MySQL.CreateConnection();
++            if (connection == null)
++            {
++                // Previously this surfaced as a NullReferenceException per doodad, which buried the
++                // real "could not connect" cause under thousands of misleading stack traces.
++                Logger.Error("Doodad save batch skipped, no DB connection available ({0} doodads dropped this pass)", batch.Count);
++                return;
++            }
++
++            using var transaction = connection.BeginTransaction();
++
++            foreach (var doodad in batch)
+             {
+                 try
+                 {
+-                    doodad.Save();
++                    if (doodad.DbId == 0)
++                        doodad.DbId = DoodadIdManager.Instance.GetNextId();
++
++                    using var command = connection.CreateCommand();
++                    command.Transaction = transaction;
++                    doodad.PrepareSaveCommand(command);
++                    command.Prepare();
++                    command.ExecuteNonQuery();
++                    saved++;
+                 }
+-                finally
++                catch (Exception ex)
+                 {
+-                    Interlocked.Exchange(ref doodad._saveQueued, 0);
++                    failed++;
++                    Logger.Error(ex, "Error saving doodad in batch: id={0}, templateId={1}", doodad.DbId, doodad.TemplateId);
+                 }
+             }
+-            else
+-            {
+-                ThreadPool.QueueUserWorkItem(s_SaveCallback, doodad);
+-                Interlocked.Exchange(ref doodad._saveQueued, 0);
+-            }
++
++            transaction.Commit();
+         }
+-        _dirtyDoodads.Clear();
+-        Interlocked.Exchange(ref _lastSaveTick, currentTick);
++        catch (Exception ex)
++        {
++            Logger.Error(ex, "Doodad save batch failed: {0} doodads, {1} written before the failure", batch.Count, saved);
++            return;
++        }
++
++        var elapsed = Environment.TickCount64 - startedAt;
++        if (failed > 0 || elapsed > 2000 || batch.Count >= 500)
++            Logger.Info("Doodad save batch: {0} written, {1} failed, {2} ms, {3} still queued", saved, failed, elapsed, _dirtyDoodads.Count);
+     }
+ }

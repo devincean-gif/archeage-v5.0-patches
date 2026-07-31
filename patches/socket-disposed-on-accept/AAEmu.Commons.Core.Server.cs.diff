@@ -1,0 +1,30 @@
+--- AAEmu.Commons/Network/Core/Server.cs
++++ AAEmu.Commons/Network/Core/Server.cs
+@@ -36,8 +36,25 @@
+ 
+     protected override void OnConnected(TcpSession session)
+     {
+-        Logger.Info(
+-            $"Connect from {session.Socket.RemoteEndPoint} established, session id: {session.Id}");
++        // Same disposed-socket race as Session.OnConnecting, one step later on the accept path:
++        // if the peer is already gone, Socket.RemoteEndPoint throws ObjectDisposedException, and
++        // this runs on a thread-pool thread, so letting it escape aborts the whole process.
++        // Both call sites have to be guarded -- fixing only one leaves the identical crash.
++        string remote;
++        try
++        {
++            remote = session.Socket.RemoteEndPoint?.ToString() ?? "unknown";
++        }
++        catch (ObjectDisposedException)
++        {
++            remote = "disconnected";
++        }
++        catch (SocketException)
++        {
++            remote = "disconnected";
++        }
++
++        Logger.Info($"Connect from {remote} established, session id: {session.Id}");
+         _sessions.Add((Session)session);
+     }
+ 

@@ -1,0 +1,16 @@
+using AAEmu.Game.Core.Managers.World;
+
+namespace AAEmu.Game.Models.Tasks.Doodads;
+
+/// <summary>
+/// Periodically reshuffles which of a rotating doodad template's world spawn points are live.
+/// See WorldConfig.RotatingDoodads - used so that e.g. quest 307's 456 "Trash" sacks only ever have
+/// a handful present at once, in changing places, instead of all 456 lining every street.
+/// </summary>
+public class DoodadRotationTask : Task
+{
+    public override void Execute()
+    {
+        SpawnManager.Instance.RotateDoodads();
+    }
+}

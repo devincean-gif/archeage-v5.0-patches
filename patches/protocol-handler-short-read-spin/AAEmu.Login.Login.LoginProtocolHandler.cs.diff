@@ -1,0 +1,42 @@
+--- AAEmu.Login/Core/Network/Login/LoginProtocolHandler.cs
++++ AAEmu.Login/Core/Network/Login/LoginProtocolHandler.cs
+@@ -90,21 +90,32 @@
+             stream.Insert(stream.Count, buf, 0, bytes);
+             while (stream != null && stream.Count > 0)
+             {
+-                ushort len;
+-                try
++                // AAEmu 5.0 changed PacketStream.ReadUInt16() to log-and-return-0 WITHOUT
++                // advancing Pos instead of throwing MarshalException, which left the old
++                // catch here as dead code. With fewer than 2 bytes buffered that produced
++                // packetLen == 0, so the block below consumed nothing and this loop spun
++                // forever: ~8 MB/s of "Unknown packet 0x00", one core pinned, and the
++                // socket stranded in CLOSE-WAIT. A single byte from any client was enough.
++                // Wait for a complete 2-byte length prefix before reading it.
++                if (stream.Pos + 2 > stream.Count)
+                 {
+-                    len = stream.ReadUInt16();
+-                }
+-                catch (MarshalException)
+-                {
+-                    //Logger.Warn("Error on reading type {0}", type);
+                     stream.Rollback();
+                     connection.LastPacket = stream;
+                     stream = null;
+                     continue;
+                 }
+ 
++                var len = stream.ReadUInt16();
++
+                 var packetLen = len + stream.Pos;
++
++                // Invariant: an iteration must consume at least the 2-byte length prefix.
++                // A declared length of 0 advances nothing, so drop the buffer instead of spinning.
++                if (packetLen <= stream.Pos)
++                {
++                    Logger.Warn("Malformed packet from {0}: declared length {1} makes no progress, dropping buffer", connection.Ip, len);
++                    break;
++                }
+                 if (packetLen <= stream.Count)
+                 {
+                     stream.Rollback();

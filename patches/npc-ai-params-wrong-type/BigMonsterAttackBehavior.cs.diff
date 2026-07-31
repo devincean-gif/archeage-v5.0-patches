@@ -1,0 +1,23 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/AI/v2/Behaviors/BigMonster/BigMonsterAttackBehavior.cs.bak-aiparams-20260730-060234	2026-06-13 19:57:25.000000000 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/AI/v2/Behaviors/BigMonster/BigMonsterAttackBehavior.cs	2026-07-30 06:02:34.563561243 +0000
+@@ -65,9 +65,18 @@
+             return;
+ 
+         // Ensure we have big monster AI parameters
+-        Ai.Param ??= new BigMonsterAiParams("");
++        // NpcManager.LoadAiParams() falls back to `new DefaultAiParams("")` for every npc whose
++        // npc_ai_param_id has no npc_ai_params row -- id 0 has none, and 13025 npcs use it. Ai.Param
++        // is therefore non-null but the WRONG type, so `??=` never replaced it and the old
++        // `is not X -> return` bailed on EVERY tick: the npc entered combat stance but never reached
++        // skill selection, i.e. it just stood there and never fought back (327 npc templates).
++        // Coerce instead -- same idiom WildBoarAttackBehavior already uses. Empty params leave
++        // CombatSkills empty, so PickSkill() correctly falls back to the template's BaseSkillId.
+         if (Ai.Param is not BigMonsterAiParams aiParams)
+-            return;
++        {
++            aiParams = new BigMonsterAiParams("");
++            Ai.Param = aiParams;
++        }
+ 
+         // Update target and check return conditions
+         if (!UpdateTarget() || ShouldReturn)

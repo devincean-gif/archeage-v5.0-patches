@@ -1,0 +1,44 @@
+--- /home/user/aaemu-50-src/.towerdef-backup-2026-06-22/GameData/TowerDefGameData.cs	2026-06-22 18:52:45.714013034 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/GameData/TowerDefGameData.cs	2026-06-22 18:58:44.980976879 +0000
+@@ -1,4 +1,4 @@
+-﻿using System.Collections.Generic;
++using System.Collections.Generic;
+ 
+ using AAEmu.Commons.Utils;
+ using AAEmu.Game.GameData.Framework;
+@@ -56,7 +56,7 @@
+                 {
+                     var towerDefId = reader.GetUInt32("tower_def_id");
+                     if (!_towerDefs.TryGetValue(towerDefId, out var towerDef))
+-                        return;
++                        continue;
+ 
+                     var template = new TowerDefProg()
+                     {
+@@ -84,7 +84,7 @@
+                 {
+                     var towerDefProgId = reader.GetUInt32("tower_def_prog_id");
+                     if (!_towerDefProgs.TryGetValue(towerDefProgId, out var towerDefProg))
+-                        return;
++                        continue;
+ 
+                     var template = new TowerDefProgSpawnTarget()
+                     {
+@@ -110,7 +110,7 @@
+                 {
+                     var towerDefProgId = reader.GetUInt32("tower_def_prog_id");
+                     if (!_towerDefProgs.TryGetValue(towerDefProgId, out var towerDefProg))
+-                        return;
++                        continue;
+ 
+                     var template = new TowerDefProgKillTarget()
+                     {
+@@ -127,6 +127,8 @@
+         }
+     }
+ 
++    public TowerDef GetTowerDef(uint id) => _towerDefs != null && _towerDefs.TryGetValue(id, out var td) ? td : null;
++
+     public void PostLoad()
+     {
+     }

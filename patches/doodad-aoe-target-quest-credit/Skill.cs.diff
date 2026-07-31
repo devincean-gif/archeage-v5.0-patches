@@ -1,0 +1,17 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Skills/Skill.cs.bak-aoetarget-20260730-054830	2026-06-19 02:44:51.416650076 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Skills/Skill.cs	2026-07-30 05:48:30.064891182 +0000
+@@ -989,7 +989,13 @@
+         if (Template.TargetAreaRadius > 0)
+         {
+             var units = WorldManager.GetAround<BaseUnit>(targetSelf, Template.TargetAreaRadius, true);
+-            if (Template.TargetSelection == SkillTargetSelection.Source)
++            // GetAround() excludes the reference object itself, and only Source selection re-added it.
++            // A Doodad-targeted skill with TargetAreaRadius > 0 therefore applied none of its effects to
++            // the doodad it was actually aimed at, so InteractionEffect never ran: no world interaction,
++            // no doodad phase change and no quest interaction credit. Broke e.g. quest 626 "Citizens and
++            // Peasants" (Dig Ground, radius 1) and 2416 "Underground Assistance" (Set Mining Explosive,
++            // radius 5), while the same quests' radius-0 siblings worked fine.
++            if (Template.TargetSelection == SkillTargetSelection.Source || targetSelf is Doodad)
+                 units.Add(targetSelf); // Add main target as well
+             units = FilterAoeUnits(caster, units).ToList();
+ 

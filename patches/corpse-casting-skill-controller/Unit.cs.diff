@@ -1,0 +1,22 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Units/Unit.cs.bak-corpsecast-20260730-064415	2026-06-15 23:09:32.628273695 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Units/Unit.cs	2026-07-30 06:44:15.973263927 +0000
+@@ -844,6 +844,19 @@
+     public override void InterruptSkills()
+     {
+         ActivePlotState?.RequestCancellation();
++
++        // A skill controller is a self-driving channeled effect (e.g. Thornback Spider "Spin Web").
++        // It is tracked by ActiveSkillController, NOT by SkillTask or ActivePlotState, so nothing here
++        // ever cancelled it -- including the InterruptSkills() call in Unit.DoDie(). Corpses therefore
++        // kept casting after death (Hp:0 IsDead:True but still channeling) until the controller
++        // self-completed. End it explicitly, same pattern as BuffTemplate/SkillControllerTemplate.
++        // Note this must run BEFORE the SkillTask null-check below, which returns early.
++        if (ActiveSkillController != null)
++        {
++            ActiveSkillController.End();
++            ActiveSkillController = null;
++        }
++
+         if (SkillTask == null)
+             return;
+         switch (SkillTask)

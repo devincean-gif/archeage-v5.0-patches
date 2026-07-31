@@ -1,0 +1,22 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/DoodadObj/Funcs/DoodadFuncRequireQuest.cs.bak-reqquest-20260731-001049	2026-06-13 19:57:25.000000000 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/DoodadObj/Funcs/DoodadFuncRequireQuest.cs	2026-07-31 00:10:49.221747631 +0000
+@@ -21,6 +21,18 @@
+                 return false; // This player is on the correct quest, continue
+             return true; // Player doesn't have the quest, stop execution
+         }
+-        return false; // caster is not a player, allow execution as we can't check
++
++        // No player context at all -- e.g. the phase funcs being run when the doodad is spawned by
++        // the world spawner at boot, or by a timer tick. This gate means "only proceed for a player
++        // who holds this quest", so with nobody to check we must STOP, not continue.
++        //
++        // Continuing here was destroying quest doodads server-wide: doodad 1001 "Trash" (quest 307
++        // "Clean Up the Streets") has RequireQuest + DoodadFuncTimer(delay 120000 -> phase 4348) on
++        // its start phase, and phase 4348 holds DoodadFuncFinal(after=0, respawn=0). So all 456
++        // world-spawned Trash spawned correctly, started the timer with no player present, and
++        // permanently deleted themselves 120 s after every server boot -- the quest was impossible.
++        // 71 phase groups pair RequireQuest with a Timer this way and 5 more with a Final directly;
++        // 878 of 1057 groups have RequireQuest alone, where this changes nothing.
++        return true;
+     }
+ }

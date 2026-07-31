@@ -1,0 +1,21 @@
+--- a/AAEmu.Game/Core/Managers/PublicFarmManager.cs
++++ b/AAEmu.Game/Core/Managers/PublicFarmManager.cs
+@@ -1,4 +1,4 @@
+-﻿using System;
++using System;
+ using System.Collections.Generic;
+ using System.Linq;
+ using System.Numerics;
+@@ -48,7 +48,11 @@
+                 doodad.OwnerId = 0;
+                 doodad.OwnerType = DoodadOwnerType.System;
+                 doodad.FarmType = FarmType.Invalid;
+-                doodad.Save();
++                // Batched, not a direct Save(): this tick runs every minute over EVERY player
++                // doodad, and one pooled connection per expired doodad is exactly what exhausted
++                // the pool on 2026-07-31. The doodad stays referenced by the dirty set after
++                // RemovePlayerDoodad, so the deferred write still lands.
++                doodad.ScheduleSave();
+                 _deleted.Add(doodad);
+             }
+ 

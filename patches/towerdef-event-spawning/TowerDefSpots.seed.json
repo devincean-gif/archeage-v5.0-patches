@@ -1,0 +1,70 @@
+{
+  "Events": [
+    {
+      "TowerDefId": 3,
+      "AutoStart": true,
+      "Spots": [
+        {
+          "WorldId": 0,
+          "ZoneId": 0,
+          "X": 14808.86,
+          "Y": 12063.09,
+          "Z": 200.0,
+          "Yaw": 0.0
+        },
+        {
+          "WorldId": 0,
+          "ZoneId": 0,
+          "X": 14797.939,
+          "Y": 12091.63,
+          "Z": 200.0,
+          "Yaw": 0.0
+        },
+        {
+          "WorldId": 0,
+          "ZoneId": 0,
+          "X": 14823.28,
+          "Y": 12083.29,
+          "Z": 200.0,
+          "Yaw": 0.0
+        }
+      ]
+    },
+    {
+      "TowerDefId": 5,
+      "AutoStart": true,
+      "Spots": [
+        {
+          "WorldId": 0,
+          "ZoneId": 0,
+          "X": 20263.78,
+          "Y": 12260.852,
+          "Z": 157.923,
+          "Yaw": 0.0
+        },
+        {
+          "WorldId": 0,
+          "ZoneId": 0,
+          "X": 21382.379,
+          "Y": 12611.04,
+          "Z": 271.106,
+          "Yaw": 0.0
+        }
+      ]
+    },
+    {
+      "TowerDefId": 6,
+      "AutoStart": true,
+      "Spots": [
+        {
+          "WorldId": 0,
+          "ZoneId": 0,
+          "X": 21477.299,
+          "Y": 26124.94,
+          "Z": 170.0,
+          "Yaw": 0.0
+        }
+      ]
+    }
+  ]
+}

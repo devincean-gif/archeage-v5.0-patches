@@ -1,0 +1,129 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Core/Managers/World/SpawnManager.cs.bak-rotation-20260731-003554	2026-06-13 19:57:25.000000000 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Core/Managers/World/SpawnManager.cs	2026-07-31 00:37:00.245279328 +0000
+@@ -50,6 +50,11 @@
+     private readonly ConcurrentBag<Doodad> _playerDoodads = [];
+     private readonly HashSet<WorldDoodadKey> _persistedWorldDoodadKeys = new();
+ 
++    // Rotating doodads (WorldConfig.RotatingDoodads): spawn points held back from the initial spawn,
++    // with only a configured number kept live at a time and reshuffled periodically.
++    private readonly ConcurrentDictionary<uint, List<DoodadSpawner>> _rotatingDoodadPool = new();
++    private readonly ConcurrentDictionary<uint, List<Doodad>> _rotatingDoodadActive = new();
++
+     private readonly record struct WorldDoodadKey(uint SourceTemplateId, long X, long Y, long Z);
+     private readonly record struct ZoneNpcLevelRange(int MinLevel, int MaxLevel, int SampleCount);
+ 
+@@ -1339,10 +1344,97 @@
+     }
+ 
+     /// <summary>
++    /// Doodad templates configured to keep only a few instances live at a time.
++    /// </summary>
++    private static Dictionary<uint, int> GetRotatingDoodadConfig()
++    {
++        var result = new Dictionary<uint, int>();
++        var cfg = AAEmu.Game.Models.AppConfiguration.Instance.World.RotatingDoodads;
++        if (cfg == null)
++            return result;
++        foreach (var (key, value) in cfg)
++        {
++            if (uint.TryParse(key, out var templateId) && value > 0)
++                result[templateId] = value;
++        }
++        return result;
++    }
++
++    private static bool IsRotatingDoodad(uint templateId)
++    {
++        return GetRotatingDoodadConfig().ContainsKey(templateId);
++    }
++
++    /// <summary>
++    /// Reshuffles which spawn points of each rotating doodad template are currently live: retires
++    /// roughly a third of the active ones and tops back up to the configured count from the pool.
++    /// Also tops up after players loot doodads, since those simply stop existing.
++    /// </summary>
++    public void RotateDoodads()
++    {
++        var wanted = GetRotatingDoodadConfig();
++        if (wanted.Count == 0)
++            return;
++
++        foreach (var (templateId, target) in wanted)
++        {
++            if (!_rotatingDoodadPool.TryGetValue(templateId, out var pool) || pool.Count == 0)
++                continue;
++
++            var active = _rotatingDoodadActive.GetOrAdd(templateId, _ => new List<Doodad>());
++            lock (active)
++            {
++                // Drop entries that no longer exist (looted / already deleted).
++                active.RemoveAll(d => d == null || WorldManager.Instance.GetDoodad(d.ObjId) == null);
++
++                // Retire about a third so the locations keep changing.
++                var retire = active.Count >= 3 ? active.Count / 3 : 0;
++                for (var i = 0; i < retire && active.Count > 0; i++)
++                {
++                    var idx = Rand.Next(0, active.Count);
++                    var doodad = active[idx];
++                    active.RemoveAt(idx);
++                    try
++                    {
++                        doodad.Spawner?.Despawn(doodad);
++                    }
++                    catch (Exception ex)
++                    {
++                        Logger.Warn($"RotateDoodads: failed to despawn doodad {doodad?.ObjId}: {ex.Message}");
++                    }
++                }
++
++                // Top back up to the configured count from unused spawn points.
++                var attempts = 0;
++                var maxAttempts = pool.Count * 3;
++                while (active.Count < target && attempts++ < maxAttempts)
++                {
++                    var spawner = pool[Rand.Next(0, pool.Count)];
++                    if (active.Any(a => ReferenceEquals(a.Spawner, spawner)))
++                        continue;
++                    var spawned = spawner.Spawn(0);
++                    if (spawned != null)
++                        active.Add(spawned);
++                }
++
++                Logger.Debug($"RotateDoodads: template {templateId} now {active.Count}/{target} live (pool {pool.Count})");
++            }
++        }
++    }
++
++    /// <summary>
+     /// Spawns all objects in the world.
+     /// </summary>
+     public void SpawnAll()
+     {
++        // Rotating doodads are filled in by the first run of this task rather than at boot, so the
++        // pools are complete by the time it fires.
++        var rotationInterval = AAEmu.Game.Models.AppConfiguration.Instance.World.RotatingDoodadIntervalSeconds;
++        if (rotationInterval < 30)
++            rotationInterval = 30;
++        TaskManager.Instance.Schedule(new AAEmu.Game.Models.Tasks.Doodads.DoodadRotationTask(),
++            TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(rotationInterval));
++
+         //Logger.Info("Spawning NPCs...");
+         //foreach (var (worldId, worldSpawners) in _npcSpawners)
+         //{
+@@ -1364,6 +1456,16 @@
+                     if (_persistedWorldDoodadKeys.Contains(BuildWorldDoodadKey(spawner)))
+                         continue;
+ 
++                    // Rotating templates are not spawned up-front: they are held in a pool and only
++                    // a configured number are kept live at a time by RotateDoodads(). See
++                    // WorldConfig.RotatingDoodads.
++                    if (IsRotatingDoodad(spawner.UnitId))
++                    {
++                        _rotatingDoodadPool.GetOrAdd(spawner.UnitId, _ => new List<DoodadSpawner>())
++                            .Add(spawner);
++                        continue;
++                    }
++
+                     spawner.Spawn(0);
+                     count++;
+                     if (count % 1000 == 0 && worldId == 0)

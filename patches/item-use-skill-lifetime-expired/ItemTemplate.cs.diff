@@ -1,0 +1,10 @@
+--- a/AAEmu.Game/Models/Game/Items/Templates/ItemTemplate.cs
++++ b/AAEmu.Game/Models/Game/Items/Templates/ItemTemplate.cs
+@@ -22,6 +22,7 @@
+     public int MaxCount { get; set; }
+     public bool Sellable { get; set; }
+     public uint UseSkillId { get; set; }
++    public int UseSkillLifetime { get; set; }
+     public bool UseSkillAsReagent { get; set; }
+     public ItemImplEnum ImplId { get; set; }
+     public uint BuffId { get; set; }

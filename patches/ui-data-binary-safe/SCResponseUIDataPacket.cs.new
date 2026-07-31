@@ -1,0 +1,33 @@
+using AAEmu.Commons.Network;
+using AAEmu.Game.Core.Network.Game;
+
+namespace AAEmu.Game.Core.Packets.G2C;
+
+public class SCResponseUIDataPacket : GamePacket
+{
+    private readonly uint _characterId;
+    private readonly ushort _uiDataType;
+    private readonly string _uiData;
+
+    public SCResponseUIDataPacket(uint characterId, ushort uiDataType, string uiData) : base(SCOffsets.SCResponseUIDataPacket, 5)
+    {
+        _characterId = characterId;
+        _uiDataType = uiDataType;
+        _uiData = uiData;
+    }
+
+    public override PacketStream Write(PacketStream stream)
+    {
+        stream.Write(_characterId);
+        stream.Write(_uiDataType);
+
+        // Latin-1 to mirror CSSaveUIDataPacket: the UI blob is binary, and Write(string) would UTF-8
+        // encode it, turning the 0xFF marker byte into 2 bytes the client cannot parse.
+        // Write(byte[], true) emits the same ushort-length + payload framing Write(string) did, so
+        // the wire format is unchanged and only the encoding is now lossless.
+        var uiBytes = System.Text.Encoding.Latin1.GetBytes(_uiData);
+        stream.Write(uiBytes, true);
+        stream.Write(uiBytes.Length + 1);
+        return stream;
+    }
+}

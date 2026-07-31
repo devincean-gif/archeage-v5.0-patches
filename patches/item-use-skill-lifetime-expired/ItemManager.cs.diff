@@ -1,0 +1,21 @@
+--- a/AAEmu.Game/Core/Managers/ItemManager.cs
++++ b/AAEmu.Game/Core/Managers/ItemManager.cs
+@@ -390,6 +390,10 @@
+         if (item.Template.FixedGrade >= 0)
+             item.Grade = (byte)item.Template.FixedGrade;
+         item.CreateTime = DateTime.UtcNow;
++        // Items with a use-skill lifetime (e.g. dragon mounts) start their claim window
++        // at creation time; leaving this at DateTime.MinValue makes the client show "Expired".
++        if (item.Template.UseSkillLifetime > 0)
++            item.ChargeUseSkillTime = DateTime.UtcNow;
+         
+         // Fix Durability
+         if (item is EquipItem equipItem)
+@@ -1153,6 +1157,7 @@
+                         template.MaxCount = reader.GetInt32("max_stack_size");
+                         template.Sellable = reader.GetBoolean("sellable", true);
+                         template.UseSkillId = reader.GetUInt32("use_skill_id");
++                        template.UseSkillLifetime = reader.GetInt32("use_skill_lifetime");
+                         template.UseSkillAsReagent = reader.GetBoolean("use_skill_as_reagent", true);
+                         template.ImplId = (ItemImplEnum)reader.GetInt32("impl_id");
+                         template.BuffId = reader.GetUInt32("buff_id");

@@ -1,0 +1,22 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Configurations.cs.bak-rotation-20260731-003554	2026-07-30 06:27:50.687240663 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Configurations.cs	2026-07-31 00:35:54.429777866 +0000
+@@ -62,6 +62,19 @@
+     /// which is a data placeholder rather than an authored timer. Spawners with a real value (95s,
+     /// 115s, up to 604800s for world bosses) keep it. 0 disables.
+     /// </summary>
++    /// <summary>
++    /// Doodad templates that should keep only a limited number of instances live at once, rotating
++    /// between their world spawn points instead of all spawning permanently.
++    /// Key = doodad templateId (as string), value = how many to keep active. Empty = feature off.
++    /// e.g. "1001": 10 keeps ~10 of the 456 quest-307 "Trash" sacks up at any moment, in changing
++    /// places, instead of lining every street in Marianople with all 456.
++    /// </summary>
++    public System.Collections.Generic.Dictionary<string, int> RotatingDoodads { get; set; } = new();
++    /// <summary>
++    /// How often (seconds) rotating doodads are reshuffled: roughly a third despawn and different
++    /// spawn points take their place. Tunable live with /reloadconfig.
++    /// </summary>
++    public int RotatingDoodadIntervalSeconds { get; set; } = 180;
+     public int NpcRespawnMinSeconds { get; set; } = 0;
+     /// <summary>
+     /// As NpcRespawnMinSeconds, but for NPCs whose npc_grade_id is at or above

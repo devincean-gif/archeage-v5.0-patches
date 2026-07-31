@@ -1,0 +1,18 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Core/Packets/G2C/SCResponseUIDataPacket.cs.bak-uibin-20260730-143730	2026-06-18 07:38:33.888102693 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Core/Packets/G2C/SCResponseUIDataPacket.cs	2026-07-30 14:37:30.683035196 +0000
+@@ -20,8 +20,13 @@
+     {
+         stream.Write(_characterId);
+         stream.Write(_uiDataType);
+-        stream.Write(_uiData);
+-        stream.Write(_uiData.Length + 1);
++
++        // Latin-1 to mirror CSSaveUIDataPacket: the UI blob is binary, and Write(string) would
++        // UTF-8 encode it, turning every byte >= 0x80 into a multi-byte sequence the client cannot
++        // parse. Write(byte[], true) emits the same ushort-length + payload framing as Write(string).
++        var uiBytes = System.Text.Encoding.Latin1.GetBytes(_uiData);
++        stream.Write(uiBytes, true);
++        stream.Write(uiBytes.Length + 1);
+         return stream;
+     }
+ }

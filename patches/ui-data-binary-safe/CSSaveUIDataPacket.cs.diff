@@ -1,0 +1,20 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Core/Packets/C2G/CSSaveUIDataPacket.cs.bak-uibin-20260730-143730	2026-06-18 07:38:33.886941593 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Core/Packets/C2G/CSSaveUIDataPacket.cs	2026-07-30 14:37:30.682799136 +0000
+@@ -13,7 +13,16 @@
+     {
+         var uiDataType = stream.ReadUInt16();
+         var id = stream.ReadUInt32();
+-        var data = stream.ReadString();
++
++        // UI data is an OPAQUE CLIENT BLOB, not text -- it can contain bytes that are not valid UTF-8.
++        // PacketStream.ReadString() does Encoding.UTF8.GetString(...).Trim('\u0000'), which is lossy:
++        // any invalid byte collapses to U+FFFD and the original is destroyed, then re-encodes as the
++        // 3 bytes EF BF BD on the way back out. The client cannot parse the mangled payload and falls
++        // back to defaults -- observed as quest tracking (option key 5) resetting on every relog,
++        // while keys 1 and 2 (settings, keybinds) survived because they are pure ASCII.
++        // Map bytes 1:1 through Latin-1 instead so the blob round-trips byte-exactly.
++        var len = stream.ReadUInt16();
++        var data = System.Text.Encoding.Latin1.GetString(stream.ReadBytes(len));
+ 
+         Connection.ActiveChar.SetOption(uiDataType, data);
+     }

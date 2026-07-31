@@ -1,0 +1,32 @@
+--- /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Configurations.cs.bak-respawn-20260730-062750	2026-06-27 09:39:38.462469070 +0000
++++ /home/user/aaemu-50-src/AAEmu.Game/Models/Game/Configurations.cs	2026-07-30 06:27:50.687240663 +0000
+@@ -57,6 +57,29 @@
+     /// </summary>
+     public double GrowthRate { get; set; } = 1.0;
+     /// <summary>
++    /// Minimum NPC respawn time in seconds. Only applied to spawners whose authored spawn delay is at
++    /// or below NpcRespawnPlaceholderThreshold: 11774 of 15276 npc_spawners rows sit at exactly 10s,
++    /// which is a data placeholder rather than an authored timer. Spawners with a real value (95s,
++    /// 115s, up to 604800s for world bosses) keep it. 0 disables.
++    /// </summary>
++    public int NpcRespawnMinSeconds { get; set; } = 0;
++    /// <summary>
++    /// As NpcRespawnMinSeconds, but for NPCs whose npc_grade_id is at or above
++    /// NpcRespawnEliteMinGrade. 0 disables (elites then use NpcRespawnMinSeconds).
++    /// </summary>
++    public int NpcRespawnMinSecondsElite { get; set; } = 0;
++    /// <summary>
++    /// npc_grade_id at or above which an NPC counts as elite/named for respawn purposes.
++    /// Note the grade data is noisy (grade 6 contains plain trash, grade 4 contains named bosses),
++    /// so tune this rather than trusting it: raise to 8 for world bosses only.
++    /// </summary>
++    public int NpcRespawnEliteMinGrade { get; set; } = 7;
++    /// <summary>
++    /// Authored spawn delays at or below this many seconds are treated as data placeholders and are
++    /// eligible for the respawn floors above. Anything higher keeps its authored value untouched.
++    /// </summary>
++    public float NpcRespawnPlaceholderThreshold { get; set; } = 10f;
++    /// <summary>
+     /// Minimum character level required to use gathering/harvesting/mining skills (e.g. Mine Stone, Gather Herbs,
+     /// Pick Fruit, Harvest Crops). Any gathering skill whose data-defined level requirement is higher than this is
+     /// clamped down to this value at load time; lower requirements are left untouched. Set to 1 to let players

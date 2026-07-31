@@ -1,0 +1,46 @@
+--- a/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
++++ b/AAEmu.Game/Models/Game/DoodadObj/Doodad.cs
+@@ -143,6 +143,16 @@
+ 
+     public uint DbId { get; set; }
+     public bool IsPersistent { get; set; }
++
++    /// <summary>
++    /// True while this doodad's fields are being restored from the database.
++    /// The FuncGroupId setter schedules a save on every phase change, but a restore is not a change:
++    /// it writes back exactly what was just read. With ~53k persistent doodads that meant every
++    /// restart re-queued the entire table -- roughly 35 minutes of pointless writes per boot.
++    /// Cleared before InitDoodad(), so a phase that genuinely advances during load (growth that
++    /// finished while the server was down) still saves normally.
++    /// </summary>
++    public bool IsRestoringFromDatabase { get; set; }
+     public DoodadTemplate Template { get; set; }
+     public override float Scale => _scale;
+ 
+@@ -167,7 +177,7 @@
+                 _timeLeftCacheTick = 0;
+                 _cachedTimeLeft = 0;
+ 
+-                if (IsPersistent)
++                if (IsPersistent && !IsRestoringFromDatabase)
+                 {
+                     ScheduleSave();
+                 }
+@@ -179,7 +189,7 @@
+                 // growth clock restarts from zero on every boot and slow growers never mature.
+                 // EnsurePersistentWorldState() cannot do this: it requires a Character caster and
+                 // growth is timer-driven with no caster at all.
+-                if (!IsPersistent && ShouldPersistWorldGrowth())
++                if (!IsPersistent && !IsRestoringFromDatabase && ShouldPersistWorldGrowth())
+                 {
+                     IsPersistent = true;
+                     SourceTemplateId = Spawner.UnitId > 0 ? Spawner.UnitId : TemplateId;
+@@ -231,7 +241,7 @@
+             if (value != _data)
+             {
+                 _data = value;
+-                if (IsPersistent)
++                if (IsPersistent && !IsRestoringFromDatabase)
+                 {
+                     ScheduleSave();
+                 }

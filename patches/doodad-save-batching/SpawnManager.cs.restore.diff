@@ -1,0 +1,12 @@
+--- a/AAEmu.Game/Core/Managers/World/SpawnManager.cs
++++ b/AAEmu.Game/Core/Managers/World/SpawnManager.cs
+@@ -1206,6 +1206,9 @@
+                         parentSlave.AttachedDoodads.Add(doodad);
+                     }
+ 
++                    // Restore finished. Anything InitDoodad() changes from here is a real change.
++                    doodad.IsRestoringFromDatabase = false;
++
+                     doodad.InitDoodad();
+                     _playerDoodads.Add(doodad);
+                     spawnCount++;
